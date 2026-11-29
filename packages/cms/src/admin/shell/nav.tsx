@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronUpIcon, ExternalLinkIcon, HouseIcon, LogOutIcon, ShieldOffIcon } from 'lucide-react';
+import { ChevronUpIcon, ExternalLinkIcon, HouseIcon, LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, ShieldOffIcon } from 'lucide-react';
 import { menuItemClass } from './action-menu.js';
 import { useAdmin } from './context.js';
 import { Brand } from './brand.js';
+import { useNavCompact } from './nav-collapse.js';
+import { useAssistantOpen } from '../assistant/open-state.js';
 import type { ResolvedLogo } from '../../server/admin/brand.js';
 
 export type NavItem = { href: string; label: string; icon: React.ReactNode };
@@ -19,44 +21,74 @@ export function AdminNav({
   logo,
   groups,
   signOutEverywhere,
+  assistant,
 }: {
   brand: string;
   logo: ResolvedLogo | null;
   groups: NavGroup[];
   signOutEverywhere?: boolean;
+  /** The assistant is on: on a tight window the sidebar gives way to its panel. */
+  assistant?: boolean;
 }) {
   const pathname = usePathname();
   const { adminPath, apiPath } = useAdmin();
-  const item = ({ href, label, icon }: NavItem, active: boolean) => (
+  const { open } = useAssistantOpen();
+  // Icons only from the md breakpoint up (the narrow layout is a strip along the top): by the editor's choice, else
+  // while the assistant takes room on a tight window.
+  const [compact, toggle] = useNavCompact(!!assistant && open);
+  // The label goes; the icon keeps its place, and the name stays for screen readers and as a tooltip.
+  const label = compact ? 'md:hidden' : '';
+  const item = ({ href, label: text, icon }: NavItem, active: boolean) => (
     <Link
       key={href}
       href={href}
+      title={text}
+      aria-label={text}
       aria-current={active ? 'page' : undefined}
-      className={`${itemClass} ${active ? 'bg-mnml-surface font-medium text-mnml-text' : 'mnml-state text-mnml-text-soft'}`}
+      className={`${itemClass} ${compact ? 'md:justify-center' : ''} ${active ? 'bg-mnml-surface font-medium text-mnml-text' : 'mnml-state text-mnml-text-soft'}`}
     >
       {icon}
-      {label}
+      <span className={label}>{text}</span>
     </Link>
   );
 
   return (
-    <aside className="flex shrink-0 flex-col border-mnml-line bg-mnml-panel md:sticky md:top-0 md:h-dvh md:w-60 md:border-r max-md:border-b">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-mnml-line px-4">
-        <Brand name={brand} logo={logo} size="nav" />
+    <aside
+      className={`flex shrink-0 flex-col border-mnml-line bg-mnml-panel md:sticky md:top-0 md:h-dvh md:border-r max-md:border-b ${compact ? 'md:w-14' : 'md:w-60'}`}
+    >
+      <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-mnml-line ${compact ? 'md:justify-center md:px-0' : ''} px-4`}>
+        <Brand name={brand} logo={logo} size="nav" iconOnly={compact} />
       </div>
       <nav className="flex gap-0.5 p-2 max-md:overflow-x-auto md:flex-1 md:flex-col">
         {item({ href: adminPath, label: 'Dashboard', icon: <HouseIcon /> }, pathname === adminPath)}
         {groups.map((g) => (
           <div key={g.title} className="flex gap-0.5 md:flex-col">
-            <div className="px-2.5 pb-1 pt-4 text-xs font-medium text-mnml-text-mute max-md:hidden">{g.title}</div>
+            <div className={`px-2.5 pb-1 pt-4 text-xs font-medium text-mnml-text-mute max-md:hidden ${compact ? 'md:hidden' : ''}`}>{g.title}</div>
+            {compact && <div aria-hidden className="mx-2 my-1.5 border-t border-mnml-line max-md:hidden" />}
             {g.items.map((i) => item(i, pathname === i.href || pathname.startsWith(`${i.href}/`)))}
           </div>
         ))}
         <div className="flex gap-0.5 md:mt-auto md:flex-col md:border-t md:border-mnml-line md:pt-2">
-          <Link href="/" target="_blank" className={`${itemClass} mnml-state text-mnml-text-soft`}>
-            <ExternalLinkIcon /> View site
+          <button
+            type="button"
+            onClick={toggle}
+            title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={`${itemClass} mnml-state cursor-pointer text-mnml-text-soft max-md:hidden ${compact ? 'justify-center' : ''}`}
+          >
+            {compact ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+            <span className={label}>Collapse</span>
+          </button>
+          <Link
+            href="/"
+            target="_blank"
+            title="View site"
+            aria-label="View site"
+            className={`${itemClass} ${compact ? 'md:justify-center' : ''} mnml-state text-mnml-text-soft`}
+          >
+            <ExternalLinkIcon /> <span className={label}>View site</span>
           </Link>
-          <SignOut apiPath={apiPath} everywhere={!!signOutEverywhere} />
+          <SignOut apiPath={apiPath} everywhere={!!signOutEverywhere} compact={compact} />
         </div>
       </nav>
     </aside>
@@ -64,7 +96,7 @@ export function AdminNav({
 }
 
 /** Sign out, as a split button: the main part signs out here; the arrow offers "Sign out everywhere". */
-function SignOut({ apiPath, everywhere }: { apiPath: string; everywhere: boolean }) {
+function SignOut({ apiPath, everywhere, compact }: { apiPath: string; everywhere: boolean; compact: boolean }) {
   const { confirm } = useAdmin();
   const root = useRef<HTMLDivElement>(null);
   // `fixed`, measured from the arrow, so the menu isn't clipped by the sidebar (a scrolling strip on narrow screens).
@@ -93,12 +125,17 @@ function SignOut({ apiPath, everywhere }: { apiPath: string; everywhere: boolean
   return (
     <div ref={root} className="flex shrink-0">
       <form action={`${apiPath}/logout`} method="post" className="flex-1">
-        <button type="submit" className={`${itemClass} mnml-state w-full cursor-pointer text-mnml-text-soft`}>
-          <LogOutIcon /> Sign out
+        <button
+          type="submit"
+          title="Sign out"
+          aria-label="Sign out"
+          className={`${itemClass} mnml-state w-full cursor-pointer text-mnml-text-soft ${compact ? 'md:justify-center' : ''}`}
+        >
+          <LogOutIcon /> <span className={compact ? 'md:hidden' : ''}>Sign out</span>
         </button>
       </form>
       {everywhere && (
-        <>
+        <div className={compact ? 'contents md:hidden' : 'contents'}>
           <button
             type="button"
             aria-label="More sign out options"
@@ -136,7 +173,7 @@ function SignOut({ apiPath, everywhere }: { apiPath: string; everywhere: boolean
               </button>
             </form>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

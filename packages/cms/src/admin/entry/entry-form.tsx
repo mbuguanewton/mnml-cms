@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { EyeIcon, FileXIcon, HistoryIcon, Undo2Icon } from 'lucide-react';
 import { isVisible, slugify, type Collection, type Fields, type Singleton } from '../../schema/define.js';
@@ -224,7 +224,8 @@ export function EntryForm({
   const [activityOpen, setActivityOpen] = useState(false);
   const canPreview = def.preview !== undefined && def.preview !== false;
   const [previewHidden, setPreviewHidden] = useState(false);
-  const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
+  const [areaRef, room] = useWidth<HTMLDivElement>();
+  const wide = room >= PREVIEW_ROOM;
   const showPreview = canPreview && wide && !previewHidden;
 
   // A singleton is always live; a collection entry is once it has been published.
@@ -405,7 +406,7 @@ export function EntryForm({
               {banner}
               {activityOpen && <ActivityDialog schemaKey={schemaKey} slug={existingSlug} onClose={() => setActivityOpen(false)} />}
               <MismatchBanner items={Object.values(unsettled)} version={mismatchVersion} />
-              <div className="flex flex-1">
+              <div ref={areaRef} className="flex flex-1">
                 <div className={showPreview ? 'w-[min(36rem,45%)] shrink-0' : 'w-full'}>
                   <div className={`${bodyClass} flex flex-col gap-6`}>
                     {tabs.length > 0 && (
@@ -499,11 +500,20 @@ function DerivedRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-// The preview pane only fits on wide screens; on narrow ones it is never mounted.
-const WIDE = '(min-width: 1024px)';
-const subscribeWide = (cb: () => void) => {
-  const m = window.matchMedia(WIDE);
-  m.addEventListener('change', cb);
-  return () => m.removeEventListener('change', cb);
-};
-const isWide = () => window.matchMedia(WIDE).matches;
+// The preview pane needs room beside the form: measured on the area it shares with the form (the window minus the
+// sidebar and the assistant's panel), not on the window. Below this it is never mounted.
+const PREVIEW_ROOM = 760;
+
+/** A ref for an element and its current width (0 until it is measured in the browser). */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { ArrowUpIcon, HistoryIcon, PlusIcon, SparklesIcon, SquareIcon, Trash2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { Button } from '../ui/button.js';
 import { buttonVariants } from '../ui/button-variants.js';
@@ -9,33 +8,11 @@ import { Menu } from '../ui/menu.js';
 import { useAdmin } from '../shell/context.js';
 import { useAssistant } from './assistant-context.js';
 import { Markdown } from './markdown.js';
+import { isWanted, useAssistantOpen, writeOpen } from './open-state.js';
 import { useAssistantChat, type ChatMessage, type HistorySource } from './use-assistant-chat.js';
 
-const PANEL_WIDTH = '26rem';
 const ENTRY_STARTERS = ['Summarize this entry', 'Suggest a better title', 'Fill in the empty fields'];
 const SITE_STARTERS = ['What does the site say about…?', 'Which entries are about…?'];
-
-/** The URL says the panel is open: `?assistant=1`. A reload or a shared link opens it. */
-export const OPEN_PARAM = 'assistant';
-
-/**
- * Whether the editor wants the panel open, kept across the in-app navigations of this page load. The pages of the
- * admin remount when the address changes and links don't carry a query string, so the URL alone would close the panel
- * on every click. A reload resets this, and then the URL speaks for itself.
- */
-let wanted = false;
-
-/**
- * Opens or closes the panel by writing the URL. No navigation and no server round trip: Next follows `replaceState`,
- * but only when it is given no state of its own (`null`); with Next's state it takes the call for its own.
- */
-function writeOpen(open: boolean) {
-  wanted = open;
-  const url = new URL(window.location.href);
-  if (open) url.searchParams.set(OPEN_PARAM, '1');
-  else url.searchParams.delete(OPEN_PARAM);
-  window.history.replaceState(null, '', url);
-}
 
 /**
  * The FAB and the chat panel on the right. Mounted by the admin only when `ai` is set. Open or closed comes from the
@@ -43,12 +20,10 @@ function writeOpen(open: boolean) {
  */
 export function Assistant({ name = 'Assistant', history = 'browser' }: { name?: string; history?: HistorySource }) {
   const a = useAssistant();
-  const params = useSearchParams();
-  const inUrl = params.has(OPEN_PARAM);
-  const open = inUrl || wanted;
+  const { inUrl, open } = useAssistantOpen();
   // Another page, or a link that dropped the query: put it back in the address.
   useEffect(() => {
-    if (wanted && !inUrl) writeOpen(true);
+    if (isWanted() && !inUrl) writeOpen(true);
   }, [inUrl]);
   // Keyed by the page: another page is another conversation (and its own earlier chats).
   return a ? <Panel key={a.page?.id ?? 'site'} a={a} pageId={a.page?.id ?? 'site'} name={name} history={history} open={open} setOpen={writeOpen} /> : null;
@@ -78,20 +53,6 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
     if (open) input.current?.focus();
     else if (wasOpen.current) fab.current?.focus();
     wasOpen.current = open;
-  }, [open]);
-
-  // From small screens up the page makes room for the panel instead of sitting under it, so the header's Save and
-  // Publish stay reachable. On a phone the panel covers the page.
-  useEffect(() => {
-    if (!open) return;
-    const wide = window.matchMedia('(min-width: 640px)');
-    const fit = () => document.body.style.setProperty('padding-right', wide.matches ? PANEL_WIDTH : '');
-    fit();
-    wide.addEventListener('change', fit);
-    return () => {
-      wide.removeEventListener('change', fit);
-      document.body.style.removeProperty('padding-right');
-    };
   }, [open]);
 
   // Keep the newest words in view.
@@ -134,7 +95,9 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
         aria-label={name}
         hidden={!open}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        className="mnml-root fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-mnml-line bg-mnml-panel text-sm text-mnml-text [font-family:ui-sans-serif,system-ui,sans-serif] sm:w-[26rem] print:hidden"
+        // A column of the admin layout, beside the page, so opening it pushes the page over. On a phone there is no room to
+        // share: it covers the page.
+        className="mnml-root flex flex-col border-l border-mnml-line bg-mnml-panel text-sm text-mnml-text [font-family:ui-sans-serif,system-ui,sans-serif] max-md:fixed max-md:inset-0 max-md:z-40 md:sticky md:top-0 md:h-dvh md:w-[26rem] md:shrink-0 print:hidden"
       >
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-mnml-line px-4">
           <SparklesIcon aria-hidden className="size-4 text-mnml-text-mute" />
