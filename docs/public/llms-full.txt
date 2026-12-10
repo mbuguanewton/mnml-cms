@@ -1918,6 +1918,7 @@ Second argument of `createCms(config, options)`.
 | `auth` | `{ password, secret }` for the built-in login, or an `AuthAdapter` ([Authentication](https://mnml-cms.vercel.app/authentication.md)) |
 | `media` | Image storage ([Image storage](https://mnml-cms.vercel.app/image-storage.md)) |
 | `adminPath`, `apiPath` | Default `/admin`, `/api/mnml`. Must match the route files. |
+| `theme` | The admin's Light / Dark / System theme. Default on; `false` when your site handles `.dark` itself ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
 | `brand` | Name and logo of the sidebar and sign-in page: a string, `{ name, logo }`, or an (async) function returning either ([Brand and logo](#brand-and-logo)) |
 | `icons` | Sidebar icons per key, e.g. `{ posts: <FileTextIcon /> }` |
 | `pages` | Extra admin screens: `{ path, label, group?, icon?, render }`. Build with `@n3wtou/mnml-cms/admin`. |
@@ -1998,7 +1999,7 @@ const { toast } = useAdmin();
 
 Swap the admin's controls for your own, e.g. your shadcn Select. Slots you leave out keep the built-in ones.
 
-Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown` (how the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies are shown). Toasts stay built-in.
+Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown` (how the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies are shown), `ThemeToggle` ([below](#your-own-theme-toggle)). Toasts stay built-in.
 
 ## Set up
 
@@ -2092,6 +2093,33 @@ export const AdminUi = uiProvider({ Markdown: AdminMarkdown });
 ```
 
 This is the example app's slot (`example/src/mnml/ui.tsx`), which also styles code.
+
+## Your own theme toggle
+
+The admin has a Light / Dark / System toggle at the foot of the sidebar. It puts `.dark` on `<html>`, so add `suppressHydrationWarning` to your `<html>`.
+
+If your site already sets `.dark` itself (`next-themes`, for example), turn the built-in theme off with `theme: false` in `createCms`, and give the `ThemeToggle` slot your own button:
+
+```tsx filename="src/mnml/ui.tsx"
+'use client';
+
+import { uiProvider, type UiSlotProps } from '@n3wtou/mnml-cms/admin';
+import { useTheme } from 'next-themes';
+
+function SiteThemeToggle({ className, labelClassName }: UiSlotProps['ThemeToggle']) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const dark = resolvedTheme === 'dark';
+  return (
+    <button type="button" aria-label="Toggle theme" className={className} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+      {dark ? '☾' : '☀'} <span className={labelClassName}>Theme</span>
+    </button>
+  );
+}
+
+export const AdminUi = uiProvider({ ThemeToggle: SiteThemeToggle });
+```
+
+`className` and `labelClassName` make it look like the sidebar's other rows. The slot also gets `compact` (the sidebar is collapsed to icons, so stack or shrink a wider control with `md:` classes), `theme`, `resolved` and `setTheme`, to restyle the built-in theme's button without `theme: false`. Custom admin pages can use `useTheme()` and `<ThemeToggle />`.
 
 ## Colours: the token bridge
 
@@ -2396,6 +2424,7 @@ Upgrade one major at a time. Run the type check after each, and click through `/
 | 1.9.0 | Changing a field while entries hold content: the admin shows the old value beside the new field (**Use this**, **Remove**) and waits before saving ([Changing fields](https://mnml-cms.vercel.app/changing-fields.md)); entries that crashed the admin (`date`, `references`, `image` holding the wrong kind of value) open; the "Add section" list and the entry picker no longer push the page. | No API or database change. **Readers now return the field's empty value for a stored value that doesn't fit its field**, instead of passing it through; `next dev` logs a warning for each. Valid entries read as before. If your site relied on a wrongly typed stored value, fix the entry in the admin. |
 | 1.10.0 | Search for RAG and agents (`search` option, `cms.search()`, a `search_content` tool, over an index you plug in: [Search](https://mnml-cms.vercel.app/search.md)); the admin assistant, a chat panel that answers from your content and fills fields for review (`ai: assistant({ model })` from `@n3wtou/mnml-cms/ai`, Gateway or any AI SDK model, your own tools, `cms.tools()`: [Assistant](https://mnml-cms.vercel.app/assistant.md)); Activity on each entry and singleton, with the `actor` option ([Activity](https://mnml-cms.vercel.app/activity.md)). | No breaking changes, and no database change: activity is stored in the entries table under `activity:<key>`. Search, the assistant and `actor` are off or unnamed until you set them. To use the assistant, `npm i ai` (an optional peer dependency; sites without it never load it). |
 | 1.11.0 | The assistant's panel is a column of the admin layout, beside the page, instead of a fixed layer: opening it pushes the page over, and it no longer floats on sites whose `<body>` is not the full window. The sidebar collapses to icons (a **Collapse** button; automatic under 1440px while the assistant is open). The entry preview pane shows by the room the page has ([Assistant](https://mnml-cms.vercel.app/assistant.md)). | No breaking changes and no database change. The panel no longer sets `padding-right` on `<body>`: remove any CSS of your own that worked around it. |
+| 1.12.0 | A Light / Dark / System theme for the admin (three icon tabs at the foot of the sidebar) and a **Preferences** dialog; `theme` option, `ThemeToggle` slot, `useTheme()` ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)). Fix: the assistant failed on questions that made it list or read entries. | No breaking changes and no database change. **The theme is on by default, so editors on a dark OS get a dark admin.** Add `suppressHydrationWarning` to your `<html>`. If your site puts `.dark` on `<html>` itself (`next-themes` and the like), set `theme: false` in `createCms`. |
 
 ## Upgrade steps
 

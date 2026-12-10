@@ -23,11 +23,14 @@ export type {
   SelectProps,
   SwitchProps,
   TextareaProps,
+  ThemeToggleProps,
   ToastOptions,
   ToastTone,
   TooltipProps,
 } from './ui/slots.js';
 export { useAdmin } from './shell/context.js';
+export { useTheme, type Theme } from './shell/theme.js';
+export { ThemeToggle } from './shell/theme-toggle.js';
 export { AdminHeader, type Crumb } from './shell/header.js';
 export { bodyClass, cardClass, inputClass, labelClass } from './ui/styles.js';
 export type { ConfirmOptions } from './shell/confirm.js';

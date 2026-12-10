@@ -102,6 +102,11 @@ export type CmsOptions<C extends CmsConfig> = StorageOptions & {
    * either (called on each admin render, e.g. to read a name from a singleton).
    */
   brand?: BrandOption | (() => BrandOption | Promise<BrandOption>);
+  /**
+   * The admin's Light / Dark / System theme, which puts `.dark` on `<html>`. On by default. Set false when your site
+   * handles `.dark` itself (next-themes and the like), and pass your toggle as the `ThemeToggle` slot of `ui`.
+   */
+  theme?: boolean;
   /** Sidebar icons per singleton/collection, e.g. { posts: <FileTextIcon /> }. */
   icons?: Partial<Record<keyof C, ReactNode>>;
   /** Actions for the collection list's bar, per collection key: `{ posts: [{ name: 'feature', label: 'Mark featured', run }] }`. */

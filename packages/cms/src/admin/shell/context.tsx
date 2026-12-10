@@ -5,7 +5,7 @@ import { DialogProvider, useDialogs } from './confirm.js';
 import { ToastProvider, useToasts } from '../ui/toast.js';
 
 /** `mediaLibrary`: the media storage can list its files, so the image picker can offer them. */
-type AdminContextValue = { adminPath: string; apiPath: string; mediaLibrary?: boolean };
+type AdminContextValue = { adminPath: string; apiPath: string; mediaLibrary?: boolean; theme?: boolean };
 
 const AdminContext = createContext<AdminContextValue>({ adminPath: '/admin', apiPath: '/api/mnml' });
 
