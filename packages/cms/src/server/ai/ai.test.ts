@@ -515,6 +515,28 @@ describe('cms.tools() (readTools)', () => {
     expect(JSON.stringify(out)).toContain('Alpha');
   });
 
+  it('return plain JSON only: the AI SDK rejects a Date in a tool result', async () => {
+    rows.push({ collection: 'posts', slug: 'a', status: 'published', data: { title: 'Alpha' } });
+    const tools = readTools(ctx, content);
+    const opts = { toolCallId: 't', messages: [] } as never;
+    for (const out of [
+      await tools.list_entries.execute!({ collection: 'posts' }, opts),
+      await tools.get_entry.execute!({ collection: 'posts', slug: 'a' }, opts),
+    ]) {
+      expect(JSON.parse(JSON.stringify(out))).toEqual(out);
+    }
+  });
+
+  it('still cut a very long result', async () => {
+    for (let i = 0; i < 100; i++) rows.push({ collection: 'posts', slug: `p${i}`, status: 'published', data: { title: 'x'.repeat(100) } });
+    const out = (await readTools(ctx, content).list_entries.execute!({ collection: 'posts', limit: 100 }, { toolCallId: 't', messages: [] } as never)) as {
+      truncated?: boolean;
+      text?: string;
+    };
+    expect(out.truncated).toBe(true);
+    expect(out.text!.length).toBeLessThanOrEqual(20_000 + 100);
+  });
+
   it('are limited to the collections asked for', () => {
     const schema = readTools(ctx, content, ['settings']).get_schema.inputSchema;
     expect(schema).toBeDefined();

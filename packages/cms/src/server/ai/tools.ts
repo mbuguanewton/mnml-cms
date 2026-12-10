@@ -37,8 +37,9 @@ export function readTools(ctx: Context, content: ContentService, keys = Object.k
         try {
           const result = await t.run(parsed.data, { agent, origin: '' });
           const text = JSON.stringify(result);
-          // A very long result is cut: it goes into the model's context.
-          return text.length > MAX_RESULT ? { ok: result.ok, truncated: true, text: cut(text, MAX_RESULT) } : result;
+          // A very long result is cut: it goes into the model's context. Otherwise the parsed text, not `result`: the AI SDK
+          // takes JSON only, and `result` holds the Dates the database gave back.
+          return text.length > MAX_RESULT ? { ok: result.ok, truncated: true, text: cut(text, MAX_RESULT) } : JSON.parse(text);
         } catch (e) {
           return { ok: false, message: (e as Error).message };
         }
