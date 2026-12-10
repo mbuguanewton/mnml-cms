@@ -1,4 +1,5 @@
 import { generateStaticParamsFor, importPage } from 'nextra/pages';
+import { Summary } from '../../components/summary';
 import { useMDXComponents as getMDXComponents } from '../../mdx-components';
 
 export const generateStaticParams = generateStaticParamsFor('mdxPath');
@@ -11,14 +12,24 @@ export async function generateMetadata(props: Props) {
   return metadata;
 }
 
-const Wrapper = getMDXComponents().wrapper;
+const { wrapper: Wrapper, h1: H1 } = getMDXComponents();
 
 export default async function Page(props: Props) {
   const params = await props.params;
   const { default: MDXContent, toc, metadata, sourceCode } = await importPage(params.mdxPath);
+  const { summary } = metadata as { summary?: string };
+  // Each page's title gets its summary under it, so no page repeats the text.
+  const components = {
+    h1: (title: React.ComponentProps<'h1'>) => (
+      <>
+        <H1 {...title} />
+        {summary && <Summary text={summary} />}
+      </>
+    ),
+  };
   return (
     <Wrapper toc={toc} metadata={metadata} sourceCode={sourceCode}>
-      <MDXContent {...props} params={params} />
+      <MDXContent {...props} params={params} components={components} />
     </Wrapper>
   );
 }

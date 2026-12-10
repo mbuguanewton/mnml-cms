@@ -38,6 +38,6 @@ that consumes it through `workspace:*`.
 - Planned work lives in `TODO.md` (gitignored). Branches are `feat/<slug>` off `develop` (staging), merged by
   PR; `main` is the release branch and only takes PRs from `develop`.
 - **Agent docs are generated.** `docs/content` is the only source. `packages/cms/scripts/build-agent-docs.mjs` writes each page as
-  Markdown to `docs/md/<page>.md` (frontmatter: title, description, url; served at `<page>.md` by `docs/app/md`), `docs/public/llms*.txt`, and the MCP docs index
+  Markdown to `docs/md/<page>.md` (frontmatter: title, description, summary, url; served at `<page>.md` by `docs/app/md`), `docs/public/llms*.txt`, and the MCP docs index
   (`packages/cms/src/server/mcp/docs-index.ts`). It runs in `pnpm build`; CI fails if they're stale. Every docs page needs a
-  `description` in its frontmatter.
+  `description` and a short, plain `summary` in its frontmatter. Keep pages to what is needed to set up and use.

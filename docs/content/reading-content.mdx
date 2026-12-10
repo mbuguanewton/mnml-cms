@@ -1,5 +1,6 @@
 ---
 description: "Read content on your pages: getSingleton, listEntries, getEntry, getEntries, listSlugs, RichText and live preview."
+summary: "Get content on your pages, keep them static, cache reads."
 ---
 
 # Reading content
@@ -71,10 +72,9 @@ export const generateStaticParams = async () => (await cms.listSlugs('posts')).m
 
 What to know:
 
-- **Edits go live.** Each save or delete revalidates `'/'` (layout) by default. Publish refreshes the page and lists; unpublish gives a 404. Narrow it with the `revalidate` option.
-- **Drafts preview fine** on static routes. Leave `dynamicParams` at its default: `listSlugs` returns published slugs only, so `dynamicParams = false` would 404 a draft.
-- **Keep request APIs off public pages.** `cms.isAdmin()`, `cookies()`, `headers()` and `searchParams` make that page dynamic.
-- `/admin` and the API route are always dynamic.
+- **Edits go live.** Each save or delete revalidates the whole site. Narrow it with the `revalidate` option.
+- **Keep `dynamicParams` at its default**, or drafts 404 in preview.
+- **Keep request APIs off public pages.** `cms.isAdmin()`, `cookies()`, `headers()` and `searchParams` make a page dynamic.
 
 ## Caching
 
@@ -84,12 +84,11 @@ Out of the box, a read is de-duplicated within one request only. Every request t
 createCms(config, { cache: true }); // or { revalidate: 600 }
 ```
 
-- Covers `getSingleton`, `getEntry`, `getEntries`, `listEntries` and `listSlugs`. Each save, publish, unpublish or delete drops what was cached for that collection, so edits show at once.
-- Your own `revalidate` option does not stop that. It only replaces the default `revalidatePath`.
-- Draft Mode, `all: true` and the admin always read fresh data.
-- `revalidate` (seconds, default 3600) is the longest a read lives. Content written outside the CMS (`db:import`, `sync`, SQL, another app) does not drop the cache, so it shows up after this time. Lower it if you write that way often.
-- Next stores each cached value up to about 2 MB. A longer list is read from the database each time. Use `limit`, or `getEntries`, on huge collections.
-- Built on Next's `unstable_cache`, which Next replaced with `use cache`. On an app with `cacheComponents` on, test it before relying on it.
+- Saving, publishing or deleting drops the cache, so edits show at once.
+- `revalidate` (default 3600 seconds) is how long a read lives. Content written outside the CMS (`db:import`, `sync`, SQL) shows up after it.
+- Draft Mode, `all: true` and the admin always read fresh.
+- Next caches up to about 2 MB per read. On huge collections use `limit` or `getEntries`.
+- On an app with `cacheComponents` on, test first.
 
 ## Stale values
 
@@ -112,6 +111,4 @@ Items have `createdAt` / `updatedAt` (`Date`; `null` for a never-saved draft in 
 
 ## Live preview
 
-Render `<cms.PreviewBanner />` in your site layout. Only previewing editors see it; pages stay static for everyone else.
-
-Saving revalidates the whole site (`revalidatePath('/', 'layout')`). Change it with `revalidate`.
+Render `<cms.PreviewBanner />` in your site layout. Only previewing editors see it.

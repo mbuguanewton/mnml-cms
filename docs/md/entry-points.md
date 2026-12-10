@@ -1,6 +1,7 @@
 ---
 title: "Entry points"
 description: "Every import path of @n3wtou/mnml-cms and what it contains."
+summary: "What to import from where."
 url: https://mnml-cms.vercel.app/entry-points
 ---
 

@@ -98,6 +98,19 @@ html.dark {
   background-color: transparent !important;
 }
 
+/* The page summary, under the title. */
+.docs-summary {
+  margin-top: 1.25em;
+  padding: 12px 16px;
+  border: 1px solid hsl(var(--nextra-primary-hue) var(--nextra-primary-saturation) 50% / 0.3);
+  border-radius: 14px;
+  /* A tint of the accent (set in app/layout.tsx), so text stays readable in both themes. */
+  background: hsl(var(--nextra-primary-hue) var(--nextra-primary-saturation) 50% / 0.12);
+}
+.docs-summary code {
+  font-size: 0.9em;
+}
+
 /* Tables */
 .docs-table {
   margin-top: 1.25em;
