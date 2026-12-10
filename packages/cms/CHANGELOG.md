@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.0
+
+### Minor Changes
+
+- f27c507: The admin has a theme: Light, Dark or System, from three icon tabs at the foot of the sidebar, and a **Preferences** dialog with an Appearance section.
+
+  - It is on by default and System follows the OS, so **editors on a dark OS get a dark admin**. The choice is kept in the browser, and `.dark` is put on `<html>` before the page is painted. Add `suppressHydrationWarning` to your `<html>`.
+  - **If your site puts `.dark` on `<html>` itself** (`next-themes` and the like), set `theme: false` in `createCms()` so the two don't fight.
+  - Your own toggle: the new `ThemeToggle` slot of `ui`. `useTheme()` and `<ThemeToggle />` are exported from `@n3wtou/mnml-cms/admin`.
+
+### Patch Changes
+
+- 7f2552c: Fix: the assistant failed on questions that made it list or read entries ("What pages do I have?") with an `invalid_union` error ("received Date"). The read tools handed the AI SDK the `createdAt` / `updatedAt` Dates as they came from the database, and the SDK takes only JSON. The tools now return plain JSON, so the same applies to `cms.tools()`.
+
 ## 1.11.0
 
 ### Minor Changes
