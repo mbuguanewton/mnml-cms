@@ -11,6 +11,7 @@ import type {
   SelectProps,
   SwitchProps,
   TextareaProps,
+  ThemeToggleProps,
   TooltipProps,
 } from './slots.js';
 
@@ -26,6 +27,7 @@ export type UiSlotProps = {
   Tooltip: TooltipProps;
   Menu: MenuProps;
   Markdown: MarkdownProps;
+  ThemeToggle: ThemeToggleProps;
 };
 
 /** A site's own components for any of the admin's slots. Slots left out use the built-in ones. */
@@ -63,6 +65,9 @@ export function slotted<K extends keyof UiSlotProps>(name: K, Builtin: Component
   Slotted.displayName = name;
   return Slotted;
 }
+
+/** Whether the site gave its own component for this slot. */
+export const useHasSlot = (name: keyof UiSlotProps) => use(UiContext)[name] !== undefined;
 
 const PortalContext = createContext<HTMLElement | null>(null);
 

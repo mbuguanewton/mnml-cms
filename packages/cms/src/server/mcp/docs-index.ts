@@ -321,6 +321,7 @@ export const docsIndex: DocsPage[] = [
       "Set up",
       "What a slot gets",
       "Another Markdown renderer",
+      "Your own theme toggle",
       "Colours: the token bridge",
       "Popovers in dialogs"
     ]

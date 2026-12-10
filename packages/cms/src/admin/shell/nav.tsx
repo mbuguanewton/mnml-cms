@@ -3,12 +3,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronUpIcon, ExternalLinkIcon, HouseIcon, LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, ShieldOffIcon } from 'lucide-react';
+import {
+  ChevronUpIcon,
+  ExternalLinkIcon,
+  HouseIcon,
+  LogOutIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  ShieldOffIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react';
 import { menuItemClass } from './action-menu.js';
+import { useHasSlot } from '../ui/context.js';
 import { useAdmin } from './context.js';
 import { Brand } from './brand.js';
 import { useNavCompact } from './nav-collapse.js';
 import { useAssistantOpen } from '../assistant/open-state.js';
+import { PreferencesDialog } from './preferences-dialog.js';
+import { ThemeToggle, useHasThemeToggle } from './theme-toggle.js';
 import type { ResolvedLogo } from '../../server/admin/brand.js';
 
 export type NavItem = { href: string; label: string; icon: React.ReactNode };
@@ -36,6 +48,9 @@ export function AdminNav({
   // Icons only from the md breakpoint up (the narrow layout is a strip along the top): by the editor's choice, else
   // while the assistant takes room on a tight window.
   const [compact, toggle] = useNavCompact(!!assistant && open);
+  const themed = useHasThemeToggle();
+  const ownToggle = useHasSlot('ThemeToggle');
+  const [preferences, setPreferences] = useState(false);
   // The label goes; the icon keeps its place, and the name stays for screen readers and as a tooltip.
   const label = compact ? 'md:hidden' : '';
   const item = ({ href, label: text, icon }: NavItem, active: boolean) => (
@@ -69,6 +84,28 @@ export function AdminNav({
           </div>
         ))}
         <div className="flex gap-0.5 md:mt-auto md:flex-col md:border-t md:border-mnml-line md:pt-2">
+          {themed && (
+            <>
+              {/* A site's own toggle looks like the other rows; the built-in tabs stack when the sidebar is icons only. */}
+              <ThemeToggle
+                className={
+                  ownToggle
+                    ? `${itemClass} mnml-state cursor-pointer text-mnml-text-soft ${compact ? 'md:justify-center' : ''}`
+                    : `max-md:self-center ${compact ? 'md:flex-col' : 'md:mb-1'}`
+                }
+                labelClassName={label}
+              />
+              <button
+                type="button"
+                onClick={() => setPreferences(true)}
+                title="Preferences"
+                aria-label="Preferences"
+                className={`${itemClass} mnml-state cursor-pointer text-mnml-text-soft ${compact ? 'md:justify-center' : ''}`}
+              >
+                <SlidersHorizontalIcon /> <span className={label}>Preferences</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={toggle}
@@ -91,6 +128,7 @@ export function AdminNav({
           <SignOut apiPath={apiPath} everywhere={!!signOutEverywhere} compact={compact} />
         </div>
       </nav>
+      {preferences && <PreferencesDialog onClose={() => setPreferences(false)} />}
     </aside>
   );
 }
