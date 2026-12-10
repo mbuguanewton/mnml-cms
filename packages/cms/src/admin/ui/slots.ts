@@ -141,6 +141,8 @@ export type MarkdownProps = {
 };
 
 export type ThemeToggleProps = {
+  /** The sidebar is collapsed to icons (from the `md` breakpoint up), about 40px wide: stack or shrink. */
+  compact?: boolean;
   /** The editor's choice. 'system' follows the OS. */
   theme: 'light' | 'dark' | 'system';
   /** What it comes out as right now. */

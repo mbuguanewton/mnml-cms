@@ -12,9 +12,13 @@ export const themeOptions: { value: Theme; label: string; icon: React.ReactNode 
 ];
 
 /** System, Light and Dark side by side, as icon tabs. */
-function ThemeToggleBase({ theme, setTheme, className = '' }: ThemeToggleProps) {
+function ThemeToggleBase({ theme, setTheme, compact, className = '' }: ThemeToggleProps) {
   return (
-    <div role="group" aria-label="Theme" className={`flex shrink-0 gap-0.5 rounded-[8px] border border-mnml-line bg-mnml-surface p-0.5 ${className}`}>
+    <div
+      role="group"
+      aria-label="Theme"
+      className={`flex shrink-0 gap-0.5 rounded-[8px] border border-mnml-line bg-mnml-surface p-0.5 ${compact ? 'md:flex-col' : ''} ${className}`}
+    >
       {themeOptions.map((o) => (
         <button
           key={o.value}
@@ -41,7 +45,7 @@ export function useHasThemeToggle() {
 }
 
 /** The theme toggle: the site's own (the `ThemeToggle` slot of `ui`), else the built-in one. */
-export function ThemeToggle({ className, labelClassName }: { className?: string; labelClassName?: string }) {
+export function ThemeToggle(props: Pick<ThemeToggleProps, 'className' | 'labelClassName' | 'compact'>) {
   const { theme, resolved, setTheme } = useTheme();
-  return useHasThemeToggle() ? <Slot theme={theme} resolved={resolved} setTheme={setTheme} className={className} labelClassName={labelClassName} /> : null;
+  return useHasThemeToggle() ? <Slot {...props} theme={theme} resolved={resolved} setTheme={setTheme} /> : null;
 }

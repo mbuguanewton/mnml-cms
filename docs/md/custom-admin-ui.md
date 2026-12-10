@@ -128,7 +128,7 @@ function SiteThemeToggle({ className, labelClassName }: UiSlotProps['ThemeToggle
 export const AdminUi = uiProvider({ ThemeToggle: SiteThemeToggle });
 ```
 
-`className` and `labelClassName` make it look like the sidebar's other rows. The slot also gets `theme`, `resolved` and `setTheme`, to restyle the built-in theme's button without `theme: false`. Custom admin pages can use `useTheme()` and `<ThemeToggle />`.
+`className` and `labelClassName` make it look like the sidebar's other rows. The slot also gets `compact` (the sidebar is collapsed to icons, so stack or shrink a wider control with `md:` classes), `theme`, `resolved` and `setTheme`, to restyle the built-in theme's button without `theme: false`. Custom admin pages can use `useTheme()` and `<ThemeToggle />`.
 
 ## Colours: the token bridge
 

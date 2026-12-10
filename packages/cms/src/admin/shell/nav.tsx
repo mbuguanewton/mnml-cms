@@ -86,14 +86,15 @@ export function AdminNav({
         <div className="flex gap-0.5 md:mt-auto md:flex-col md:border-t md:border-mnml-line md:pt-2">
           {themed && (
             <>
-              {/* A site's own toggle looks like the other rows; the built-in tabs stack when the sidebar is icons only. */}
+              {/* A site's own toggle looks like the other rows; the built-in tabs only need placing. */}
               <ThemeToggle
                 className={
                   ownToggle
                     ? `${itemClass} mnml-state cursor-pointer text-mnml-text-soft ${compact ? 'md:justify-center' : ''}`
-                    : `max-md:self-center ${compact ? 'md:flex-col' : 'md:mb-1'}`
+                    : `max-md:self-center ${compact ? '' : 'md:mb-1'}`
                 }
                 labelClassName={label}
+                compact={compact}
               />
               <button
                 type="button"
