@@ -16,6 +16,7 @@ Second argument of `createCms(config, options)`.
 | `auth` | `{ password, secret }` for the built-in login, or an `AuthAdapter` ([Authentication](https://mnml-cms.vercel.app/authentication.md)) |
 | `media` | Image storage ([Image storage](https://mnml-cms.vercel.app/image-storage.md)) |
 | `adminPath`, `apiPath` | Default `/admin`, `/api/mnml`. Must match the route files. |
+| `theme` | The admin's Light / Dark / System theme. Default on; `false` when your site handles `.dark` itself ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
 | `brand` | Name and logo of the sidebar and sign-in page: a string, `{ name, logo }`, or an (async) function returning either ([Brand and logo](#brand-and-logo)) |
 | `icons` | Sidebar icons per key, e.g. `{ posts: <FileTextIcon /> }` |
 | `pages` | Extra admin screens: `{ path, label, group?, icon?, render }`. Build with `@n3wtou/mnml-cms/admin`. |

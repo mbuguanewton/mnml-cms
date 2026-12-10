@@ -8,7 +8,7 @@ url: https://mnml-cms.vercel.app/custom-admin-ui
 
 Swap the admin's controls for your own, e.g. your shadcn Select. Slots you leave out keep the built-in ones.
 
-Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown` (how the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies are shown). Toasts stay built-in.
+Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown` (how the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies are shown), `ThemeToggle` ([below](#your-own-theme-toggle)). Toasts stay built-in.
 
 ## Set up
 
@@ -102,6 +102,33 @@ export const AdminUi = uiProvider({ Markdown: AdminMarkdown });
 ```
 
 This is the example app's slot (`example/src/mnml/ui.tsx`), which also styles code.
+
+## Your own theme toggle
+
+The admin has a Light / Dark / System toggle at the foot of the sidebar. It puts `.dark` on `<html>`, so add `suppressHydrationWarning` to your `<html>`.
+
+If your site already sets `.dark` itself (`next-themes`, for example), turn the built-in theme off with `theme: false` in `createCms`, and give the `ThemeToggle` slot your own button:
+
+```tsx filename="src/mnml/ui.tsx"
+'use client';
+
+import { uiProvider, type UiSlotProps } from '@n3wtou/mnml-cms/admin';
+import { useTheme } from 'next-themes';
+
+function SiteThemeToggle({ className, labelClassName }: UiSlotProps['ThemeToggle']) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const dark = resolvedTheme === 'dark';
+  return (
+    <button type="button" aria-label="Toggle theme" className={className} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+      {dark ? '☾' : '☀'} <span className={labelClassName}>Theme</span>
+    </button>
+  );
+}
+
+export const AdminUi = uiProvider({ ThemeToggle: SiteThemeToggle });
+```
+
+`className` and `labelClassName` make it look like the sidebar's other rows. The slot also gets `compact` (the sidebar is collapsed to icons, so stack or shrink a wider control with `md:` classes), `theme`, `resolved` and `setTheme`, to restyle the built-in theme's button without `theme: false`. Custom admin pages can use `useTheme()` and `<ThemeToggle />`.
 
 ## Colours: the token bridge
 

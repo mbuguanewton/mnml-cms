@@ -139,3 +139,17 @@ export type MarkdownProps = {
   /** The assistant's reply as Markdown. It grows as the reply streams in, so it can end mid-sentence or inside an open `**`. */
   text: string;
 };
+
+export type ThemeToggleProps = {
+  /** The sidebar is collapsed to icons (from the `md` breakpoint up), about 40px wide: stack or shrink. */
+  compact?: boolean;
+  /** The editor's choice. 'system' follows the OS. */
+  theme: 'light' | 'dark' | 'system';
+  /** What it comes out as right now. */
+  resolved: 'light' | 'dark';
+  /** Remembers the choice and, unless `theme: false`, applies it. */
+  setTheme: (theme: 'light' | 'dark' | 'system') => void;
+  /** Set where the sidebar renders it, to match its rows. */
+  className?: string;
+  labelClassName?: string;
+};

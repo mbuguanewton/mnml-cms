@@ -65,6 +65,7 @@ import { resolveBrand } from './brand.js';
 import { AdminHeader } from '../../admin/shell/header.js';
 import { LoginForm } from '../../admin/shell/login-form.js';
 import { AdminNav, type NavGroup } from '../../admin/shell/nav.js';
+import { THEME_SCRIPT } from '../../admin/shell/theme-script.js';
 import { bodyClass, cardClass } from '../../admin/ui/styles.js';
 import { isAdmin } from '../auth/auth.js';
 import { loadRefOptions } from '../content/ref-options.js';
@@ -113,13 +114,15 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
     const path = (await params).path ?? [];
     const Editor = options.editor;
     const Ui = options.ui;
+    // Before the content, so it runs before anything is painted.
+    const themeScript = options.theme !== false && <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
     const withEditor = (children: React.ReactNode) => (Editor ? <Editor>{children}</Editor> : children);
     // The site's UI slots wrap everything, so the confirm and form dialogs use them too.
     // The assistant (`ai`) is for signed-in editors, so not on the login page.
     const provider = (children: React.ReactNode, assistant = false) => {
       const body = <FormDialogProvider>{withEditor(children)}</FormDialogProvider>;
       const admin = (
-        <AdminProvider value={{ adminPath, apiPath, mediaLibrary: options.media?.list ? true : false }}>
+        <AdminProvider value={{ adminPath, apiPath, mediaLibrary: options.media?.list ? true : false, theme: options.theme !== false }}>
           {assistant && ctx.ai ? <AssistantProvider>{body}</AssistantProvider> : body}
         </AdminProvider>
       );
@@ -156,6 +159,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
           className={`${rootClass} bg-mnml-panel`}
           style={{ position: 'relative', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: '40px 16px', minHeight: '100dvh' }}
         >
+          {themeScript}
           <title>{`Sign in — ${brand.name}`}</title>
           {/* Decorative: a soft accent glow, and a dashed grid that fades out toward the edges. */}
           <div
@@ -201,6 +205,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
     const brand = await resolveBrandOption();
     return provider(
       <div className={`${rootClass} md:flex-row`}>
+        {themeScript}
         <title>{`${brand.name} — Admin`}</title>
         <AdminNav brand={brand.name} logo={brand.logo} groups={navGroups()} signOutEverywhere={!ctx.authAdapter} assistant={!!ctx.ai} />
         <div className="flex min-w-0 flex-1 flex-col">{content}</div>
