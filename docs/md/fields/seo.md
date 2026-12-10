@@ -1,6 +1,7 @@
 ---
 title: "SEO"
 description: "The seo() field and seoMetadata() for Next.js metadata."
+summary: "Add SEO fields and turn them into Next.js metadata."
 url: https://mnml-cms.vercel.app/fields/seo
 ---
 

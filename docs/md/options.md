@@ -1,6 +1,7 @@
 ---
 title: "Options"
 description: "Every option of createCms: storage, auth, media, paths, sidebar, list actions, editor, ui, MCP, revalidate and onChange."
+summary: "Every option of `createCms`, and the admin UI components."
 url: https://mnml-cms.vercel.app/options
 ---
 
@@ -16,18 +17,18 @@ Second argument of `createCms(config, options)`.
 | `auth` | `{ password, secret }` for the built-in login, or an `AuthAdapter` ([Authentication](https://mnml-cms.vercel.app/authentication.md)) |
 | `media` | Image storage ([Image storage](https://mnml-cms.vercel.app/image-storage.md)) |
 | `adminPath`, `apiPath` | Default `/admin`, `/api/mnml`. Must match the route files. |
-| `theme` | The admin's Light / Dark / System theme. Default on; `false` when your site handles `.dark` itself ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
-| `brand` | Name and logo of the sidebar and sign-in page: a string, `{ name, logo }`, or an (async) function returning either ([Brand and logo](#brand-and-logo)) |
+| `theme` | Admin Light / Dark / System. Default on. `false` if your site sets `.dark` ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
+| `brand` | Name and logo ([Brand and logo](#brand-and-logo)) |
 | `icons` | Sidebar icons per key, e.g. `{ posts: <FileTextIcon /> }` |
 | `pages` | Extra admin screens: `{ path, label, group?, icon?, render }`. Build with `@n3wtou/mnml-cms/admin`. |
-| `listActions` | Your own actions in a collection list's bar, per key: `{ posts: [{ name, label, danger?, confirm?, run }] }` ([Bulk actions](https://mnml-cms.vercel.app/drafts-and-publishing.md#bulk-actions)) |
+| `listActions` | Your own buttons on a collection list ([Bulk actions](https://mnml-cms.vercel.app/drafts-and-publishing.md#bulk-actions)) |
 | `editor` | Component from `editorProvider()`: extra extensions and buttons ([Extending the editor](https://mnml-cms.vercel.app/editor.md)) |
 | `ui` | Component from `uiProvider()`: your own Button, Select… in the admin ([Custom admin UI](https://mnml-cms.vercel.app/custom-admin-ui.md)) |
-| `mcp` | `{ tokens, adminTokens }`: MCP server for AI agents at `<apiPath>/mcp`, with tokens from env and/or the admin ([Agents](https://mnml-cms.vercel.app/agents.md)) |
-| `search` | `{ index, route }`: search over published content, `cms.search()` and a `search_content` MCP tool. `index` is your own `SearchIndex` (Postgres, pgvector, Mongo, Convex…); `route` opens a public search route ([Search](https://mnml-cms.vercel.app/search.md)) |
-| `cache` | `true` or `{ revalidate }` (seconds, default 3600): keeps published reads between requests, dropped on each save or delete. Off by default, recommended ([Caching](https://mnml-cms.vercel.app/reading-content.md#caching)) |
+| `mcp` | MCP server for AI agents ([Agents](https://mnml-cms.vercel.app/agents.md)) |
+| `search` | `{ index, route }` ([Search](https://mnml-cms.vercel.app/search.md)) |
+| `cache` | Keeps published reads between requests. Off by default, recommended ([Caching](https://mnml-cms.vercel.app/reading-content.md#caching)) |
 | `revalidate` | After each save or delete, with `{ type, key, slug, by? }`. `by`: the agent token's name. |
-| `ai` | `assistant({ model, tools?, name?, tone?, maxSteps?, store? })` from `@n3wtou/mnml-cms/ai`: the admin assistant, a chat panel that answers from your content and fills fields for the editor to review. `model` is an AI Gateway id (`'anthropic/claude-sonnet-5-5'`) or any AI SDK model; needs the `ai` package ([Assistant](https://mnml-cms.vercel.app/assistant.md)) |
+| `ai` | `assistant({ model })`: the admin chat panel ([Assistant](https://mnml-cms.vercel.app/assistant.md)) |
 | `actor` | `(request) => { label, id? }`: names the signed-in editor in each entry's [Activity](https://mnml-cms.vercel.app/activity.md). Default: "Admin" |
 | `onChange` | After the response (via `after()`) on each save or delete, e.g. to update a search index. Same change as `revalidate`. |
 
@@ -43,11 +44,9 @@ createCms(config, {
 
 `logo` is one of:
 
-- A URL (a file in `public/`, or any absolute URL). Replaces the letter tile; the name stays beside it.
-- `{ src, dark?, alt?, wordmark? }`. `dark` is shown in the admin's dark theme. `wordmark: true` hides the name and sizes the image by its height, for a logo that already contains it. `alt` defaults to empty, or to the name with `wordmark`.
-- A React element, e.g. an inline SVG using `currentColor`.
-
-If the image fails to load, the letter tile is shown. A plain string, or a function returning a string or object, works as before.
+- A URL (a file in `public/` or any absolute URL).
+- `{ src, dark?, alt?, wordmark? }`. `dark` is for the dark theme. `wordmark: true` hides the name, for a logo that includes it.
+- A React element, e.g. an inline SVG.
 
 ## In your own code
 
@@ -75,10 +74,8 @@ Build `pages` with the admin's own controls from `@n3wtou/mnml-cms/admin`. To us
 | `Menu` | `label`, `items: { id, label, icon, checked, disabled, danger, keepOpen, onSelect }[]`, `trigger`, `className` |
 
 - `onChange` gets the value, not the event.
-- `Select`: full width; cap it with a `max-w-*` class. Arrows, Home/End, type-ahead, Enter, Escape. A value that isn't an option shows as "(unavailable)".
-- `Menu`: a "more" icon button by default; pass `trigger` for your own content. Set `checked` for on/off items. Arrows wrap, Home/End, type-ahead, Escape.
-- Label a control with `<label htmlFor={id}>`, the `label` prop, or `aria-label`.
-- Prop types are exported: `SelectProps`, `CheckboxProps`, `MenuProps`, `MenuAction`, `ToastOptions`, …
+- Label a control with `<label htmlFor={id}>`, the `label` prop or `aria-label`.
+- Prop types are exported: `SelectProps`, `MenuProps`, `ToastOptions`…
 
 ```tsx
 'use client';

@@ -1,6 +1,7 @@
 ---
 title: "Common mistakes"
 description: "The mistakes that cost the most time with mnml-cms, and how to avoid them."
+summary: "Traps that cost time, and how to avoid them."
 url: https://mnml-cms.vercel.app/common-mistakes
 ---
 

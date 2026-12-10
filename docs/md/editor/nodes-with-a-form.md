@@ -1,6 +1,7 @@
 ---
 title: "Nodes with a form"
 description: "Custom rich text nodes edited through a form (tools.node, nodeAttributes)."
+summary: "Make custom blocks, like a YouTube embed, that editors fill in with a form."
 url: https://mnml-cms.vercel.app/editor/nodes-with-a-form
 ---
 

@@ -1,6 +1,7 @@
 ---
 title: "Limits"
 description: "min and max on array, blocks and references fields."
+summary: "Set how few or how many items a list can have with `min` and `max`."
 url: https://mnml-cms.vercel.app/fields/limits
 ---
 

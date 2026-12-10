@@ -1,6 +1,7 @@
 ---
 title: "Custom node rendering"
 description: "Render rich text nodes with your own React components on the site."
+summary: "Show rich text nodes with your own React components."
 url: https://mnml-cms.vercel.app/editor/custom-rendering
 ---
 
