@@ -24,6 +24,8 @@ type Base = {
   required?: boolean;
   help?: string;
   showIf?: ShowIf;
+  /** `'half'`: sit beside the next `half` field when the form is wide enough (full width on narrow screens). Layout only. */
+  width?: 'half';
   /** The value a new entry, array item or block starts with (a function is called when it's created). Never applied on read. */
   default?: unknown;
 };

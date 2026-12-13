@@ -7,7 +7,14 @@ url: https://mnml-cms.vercel.app/fields
 
 # Field types
 
-Every field takes `{ required, help }`.
+Every field takes `{ required, help }`, and `width: 'half'`.
+
+`width: 'half'` puts two neighbouring fields side by side. It is layout only: the data stays flat. Fields are full width when the form is narrow (phones, the side panel on a phone, or beside the live preview).
+
+```ts
+date: fields.date('Date', { width: 'half' }),
+publishedAt: fields.datetime('Published at', { width: 'half' }),
+```
 
 | Field | Value |
 | --- | --- |

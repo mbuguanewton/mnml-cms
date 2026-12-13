@@ -116,7 +116,10 @@ export default config({
       title: fields.text('Title', { required: true }),
       summary: fields.textarea('Summary'),
       // New posts start dated today (worked out when the form opens) and filed under news.
-      date: fields.date('Date', { default: () => new Date().toISOString().slice(0, 10) }),
+      // `width: 'half'` puts two fields side by side when the form is wide enough.
+      date: fields.date('Date', { width: 'half', default: () => new Date().toISOString().slice(0, 10) }),
+      // A moment in time, stored in UTC; editors see it in their own time zone.
+      publishedAt: fields.datetime('Published at', { width: 'half', default: () => new Date().toISOString() }),
       // Labels for the admin; entries store the values ('news', 'guide', 'opinion').
       category: fields.select(
         'Category',
@@ -129,8 +132,6 @@ export default config({
       ),
       // A checkbox in the admin; featured posts get a badge on their page.
       featured: fields.boolean('Featured'),
-      // A moment in time, stored in UTC; editors see it in their own time zone.
-      publishedAt: fields.datetime('Published at', { default: () => new Date().toISOString() }),
       author: fields.reference('Author', 'authors'),
       cover: fields.image('Cover image'),
       content: fields.richtext('Content'),
