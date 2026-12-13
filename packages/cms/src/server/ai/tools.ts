@@ -10,20 +10,31 @@ import { cut } from './prompt.js';
 
 // The assistant's tools, as AI SDK tools (plain objects: this file never imports `ai`, only its types).
 
-/** The tools that only read. Nothing here can write, publish or delete. */
+/** The tools that only read. */
 const READ_TOOLS = ['get_schema', 'list_entries', 'get_entry', 'search_content', 'search'];
+/** With `write` on: they save drafts. Publishing, unpublishing and deleting are never offered. */
+export const WRITE_TOOLS = ['create_entry', 'update_entry'];
 /** Names a site's own tools may not use. */
-export const RESERVED = [...READ_TOOLS, 'fill_field', 'fill_entry'];
+export const RESERVED = [...READ_TOOLS, ...WRITE_TOOLS, 'fill_field', 'fill_entry'];
+
+/** What `readTools` can be asked for beyond reading. */
+export type ReadToolsOptions = {
+  /** Also offer `create_entry` and `update_entry`: they save drafts, as the name below. */
+  write?: { name: string; open: { key?: string; slug?: string } };
+};
 
 /**
  * The read tools over the content `keys` (default: everything): search, list entries, get an entry, get the schema.
  * Used by the assistant and by `cms.tools()`.
  */
-export function readTools(ctx: Context, content: ContentService, keys = Object.keys(ctx.config)): ToolSet {
-  const agent: Agent = { name: 'assistant', scopes: new Set(['read']), keys };
+export function readTools(ctx: Context, content: ContentService, keys = Object.keys(ctx.config), o: ReadToolsOptions = {}): ToolSet {
+  const { write } = o;
+  // `draft` is the MCP scope that saves drafts; `publish` and `delete` are never given, so those tools stay out.
+  const agent: Agent = { name: write?.name ?? 'assistant', scopes: new Set(write ? ['read', 'draft'] : ['read']), keys };
+  const offered = write ? [...READ_TOOLS, ...WRITE_TOOLS] : READ_TOOLS;
   const out: ToolSet = {};
   for (const t of mcpTools(ctx, content, agent)) {
-    if (!READ_TOOLS.includes(t.name) || !agent.scopes.has(t.scope)) continue;
+    if (!offered.includes(t.name) || !agent.scopes.has(t.scope)) continue;
     out[t.name] = {
       description: t.description,
       inputSchema: t.input,
@@ -33,6 +44,13 @@ export function readTools(ctx: Context, content: ContentService, keys = Object.k
         const parsed = t.input.safeParse(args);
         if (!parsed.success) {
           return { ok: false, message: 'Invalid arguments.', errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.') || '$', i.message])) };
+        }
+        // The open entry has an editor form with its own autosave: a write behind its back would end in a conflict.
+        if (write && WRITE_TOOLS.includes(t.name)) {
+          const { collection, slug } = parsed.data as { collection: string; slug?: string };
+          const { key, slug: openSlug } = write.open;
+          if (key === collection && (ctx.config[collection].kind === 'singleton' || (t.name === 'update_entry' && slug === openSlug)))
+            return { ok: false, message: 'That entry is open in the editor. Use fill_entry or fill_field for it.' };
         }
         try {
           const result = await t.run(parsed.data, { agent, origin: '' });

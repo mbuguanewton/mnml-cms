@@ -174,6 +174,7 @@ export const docsIndex: DocsPage[] = [
       "Turn it on",
       "Model",
       "Options",
+      "Let it save drafts",
       "Your own tools",
       "CMS tools in your own code",
       "Chat history",

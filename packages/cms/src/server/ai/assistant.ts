@@ -1,7 +1,7 @@
 import 'server-only';
 import { isStepCount, streamText, type ModelMessage, type ToolSet } from 'ai';
 import type { AssistantEvent, AssistantFill, AssistantTurn } from '../../api.js';
-import { fillTools, readTools, RESERVED, statusOf } from './tools.js';
+import { fillTools, readTools, RESERVED, statusOf, WRITE_TOOLS } from './tools.js';
 import { systemPrompt, withValues } from './prompt.js';
 import type { Fill } from './fill.js';
 import type { AssistantEngine, AssistantOptions } from './types.js';
@@ -50,7 +50,7 @@ export function assistant(options: AssistantOptions): AssistantEngine {
       checkTools(custom);
       const tools: ToolSet = {
         ...custom,
-        ...readTools(ctx, content),
+        ...readTools(ctx, content, undefined, options.write ? { write: { name: name ?? 'Assistant', open: { key, slug } } } : {}),
         ...(canFill ? fillTools(ctx, { key: key!, slug, values, onFill: (f) => fills.push(f) }) : {}),
       };
 
@@ -85,7 +85,7 @@ export function assistant(options: AssistantOptions): AssistantEngine {
       try {
         const result = streamText({
           model: options.model,
-          system: systemPrompt(ctx, input, { name, tone }),
+          system: systemPrompt(ctx, input, { name, tone, write: options.write }),
           messages: asked,
           tools,
           stopWhen: isStepCount(steps),
@@ -102,6 +102,13 @@ export function assistant(options: AssistantOptions): AssistantEngine {
             record.tools.push({ name: part.toolName, input: brief(part.input) });
             if (!FILL.includes(part.toolName)) yield { type: 'status', text: statusOf(part.toolName) };
           } else if (part.type === 'tool-result' || part.type === 'tool-error') {
+            // A draft was saved: tell the panel, so it can link to it.
+            if (part.type === 'tool-result' && WRITE_TOOLS.includes(part.toolName) && (part.output as { ok?: boolean } | undefined)?.ok) {
+              const a = part.input as { collection: string; slug?: string };
+              const out = part.output as { slug?: string };
+              const at = ctx.config[a.collection]?.kind === 'singleton' ? '' : (out.slug ?? a.slug ?? '');
+              yield { type: 'saved', key: a.collection, slug: at, created: part.toolName === 'create_entry' };
+            }
             // A fill tool has finished (it queued what passed): send it to the form.
             while (fills.length) yield sendFill(fills.shift()!);
           } else if (part.type === 'finish-step') finish = part.finishReason;
