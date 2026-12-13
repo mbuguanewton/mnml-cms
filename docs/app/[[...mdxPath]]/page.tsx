@@ -3,6 +3,8 @@ import { Summary } from '../../components/summary';
 import { useMDXComponents as getMDXComponents } from '../../mdx-components';
 
 export const generateStaticParams = generateStaticParamsFor('mdxPath');
+// Unknown paths (e.g. /admin) 404 here, before Nextra tries to import them and logs an error.
+export const dynamicParams = false;
 
 type Props = { params: Promise<{ mdxPath?: string[] }> };
 
