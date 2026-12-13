@@ -914,3 +914,100 @@ describe('what the browser sends is cleaned', () => {
     expect(recorded[0].chatId).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
+
+describe('write: the assistant saves drafts', () => {
+  let store: Row[];
+  // Unlike `storage` above, entries can be written here.
+  const writable: EntryStorage = {
+    readRow: async (c, s) => store.find((r) => r.collection === c && r.slug === s),
+    readRows: async (c) => store.filter((r) => r.collection === c).map((r) => ({ ...r, createdAt: new Date(), updatedAt: new Date() })),
+    upsert: async (c, s, data, status) => {
+      const i = store.findIndex((r) => r.collection === c && r.slug === s);
+      if (i >= 0) store[i] = { collection: c, slug: s, data, status };
+      else store.push({ collection: c, slug: s, data, status });
+    },
+    insertIfAbsent: async (c, s, data, status) => {
+      if (store.some((r) => r.collection === c && r.slug === s)) return false;
+      store.push({ collection: c, slug: s, data, status });
+      return true;
+    },
+    remove: async (c, s) => {
+      store = store.filter((r) => !(r.collection === c && r.slug === s));
+    },
+  };
+  beforeEach(() => {
+    store = [];
+  });
+  const ctx = () => createContext(cmsConfig, { storage: writable, auth: { isAdmin: async () => true } } as never);
+  const run = (t: Record<string, { execute?: (...a: never[]) => unknown }>, name: string, args: object) =>
+    t[name].execute!(args as never, { toolCallId: 't', messages: [] } as never) as Promise<{ ok: boolean; message?: string }>;
+
+  it('are off by default: no write tool', () => {
+    const c = ctx();
+    expect(Object.keys(readTools(c, createContentService(c)))).not.toContain('create_entry');
+  });
+
+  it('offer create_entry and update_entry, and nothing that publishes or deletes', () => {
+    const c = ctx();
+    const names = Object.keys(readTools(c, createContentService(c), undefined, { write: { name: 'Assistant', open: {} } }));
+    expect(names).toEqual(expect.arrayContaining(['create_entry', 'update_entry']));
+    for (const bad of ['publish', 'unpublish', 'delete_entry', 'discard_draft']) expect(names).not.toContain(bad);
+  });
+
+  it('create a draft, and update one without going live', async () => {
+    const c = ctx();
+    const tools = readTools(c, createContentService(c), undefined, { write: { name: 'Assistant', open: {} } });
+    expect((await run(tools, 'create_entry', { collection: 'posts', data: { title: 'Hello' } })).ok).toBe(true);
+    expect(store.find((r) => r.slug === 'hello')?.status).toBe('draft');
+    // A published entry stays as it is: the edit is kept as pending changes.
+    store.push({ collection: 'posts', slug: 'live', status: 'published', data: { title: 'Live' } });
+    expect((await run(tools, 'update_entry', { collection: 'posts', slug: 'live', data: { title: 'Changed' } })).ok).toBe(true);
+    expect(store.find((r) => r.collection === 'posts' && r.slug === 'live')?.data).toEqual({ title: 'Live' });
+  });
+
+  it('refuse invalid data with the field errors', async () => {
+    const c = ctx();
+    const tools = readTools(c, createContentService(c), undefined, { write: { name: 'Assistant', open: {} } });
+    const r = await run(tools, 'create_entry', { collection: 'posts', data: { nope: 1 } });
+    expect(r.ok).toBe(false);
+    expect(store).toHaveLength(0);
+  });
+
+  it('refuse the entry the editor has open (use fill_entry)', async () => {
+    store.push({ collection: 'posts', slug: 'open', status: 'draft', data: { title: 'Open' } });
+    const c = ctx();
+    const tools = readTools(c, createContentService(c), undefined, { write: { name: 'Assistant', open: { key: 'posts', slug: 'open' } } });
+    const r = await run(tools, 'update_entry', { collection: 'posts', slug: 'open', data: { title: 'X' } });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/fill_entry/);
+    expect((store[0].data as { title: string }).title).toBe('Open');
+    // Another entry of the same collection is fine.
+    expect((await run(tools, 'create_entry', { collection: 'posts', data: { title: 'Other' } })).ok).toBe(true);
+  });
+
+  it('send a saved event, and tell the model it can write', async () => {
+    const model = scripted((turn) =>
+      turn === 0 ? { calls: [{ name: 'create_entry', args: { collection: 'posts', data: { title: 'Made' } } }] } : { text: ['Done'] },
+    );
+    const handlers = createHandlers(
+      createContext(cmsConfig, { storage: writable, auth: { isAdmin: async () => true }, ai: assistant({ model, write: true }) } as never),
+    );
+    const r = await ask(handlers, question('make a post', {}));
+    expect(r.events).toContainEqual({ type: 'saved', key: 'posts', slug: 'made', created: true });
+    expect(system(model.doStreamCalls[0])).toContain('create_entry');
+    expect(store.find((x) => x.slug === 'made')?.status).toBe('draft');
+  });
+
+  it('are not offered to the model unless write is on', async () => {
+    const model = scripted(say());
+    await ask(build(model), question('hi', {}));
+    expect(toolNames(model.doStreamCalls[0])).not.toContain('create_entry');
+    expect(system(model.doStreamCalls[0])).toContain('cannot save');
+  });
+
+  it("rejects a site's own tool named create_entry", () => {
+    expect(() => assistant({ model: scripted(say()), tools: { create_entry: tool({ inputSchema: z.object({}), execute: async () => ({}) }) } })).toThrow(
+      /create_entry/,
+    );
+  });
+});

@@ -52,6 +52,8 @@ export const cms = createCms(config, {
         model,
         name: 'Scribe',
         tone: 'Friendly and concise. Plain words, no jargon.',
+        // Lets it create entries and change other entries as drafts (never publish or delete).
+        write: true,
         // What the assistant did, in Postgres (postgres-assistant-store.ts). MNML_ASSISTANT_HISTORY=server also reads the
         // History menu from the table; by default the panel keeps its chat list in the browser.
         store: process.env.DATABASE_URL
