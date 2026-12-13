@@ -1,6 +1,7 @@
 ---
 title: "Getting started"
 description: "Install mnml-cms in a Next.js site: the config, createCms, the admin and API routes, the proxy and the database table."
+summary: "Install, write the config, add the admin and API routes, create the table."
 url: https://mnml-cms.vercel.app/getting-started
 ---
 

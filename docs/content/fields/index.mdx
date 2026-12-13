@@ -1,5 +1,6 @@
 ---
 description: "Every field type in mnml.config.ts, its options and the value readers return."
+summary: "All field types, what you pass and what you get back."
 ---
 
 # Field types
@@ -16,7 +17,7 @@ Every field takes `{ required, help }`.
 | `select(label, ['a', 'b'] as const)` | `'a' \| 'b' \| null`. Options can have [labels](/fields/select-labels). |
 | `reference(label, 'authors')` | `string \| null`: a published entry's slug. Read with `cms.getEntry`. |
 | `references(label, 'posts', { min, max })` | `string[]`: published slugs, in order. Read with `cms.getEntries`. |
-| `image` | `{ url, alt, focalX?, focalY? } \| null`. [Focal point](/fields/focal-point) optional. In the admin: an empty field is a drop zone (drop, click or browse); a filled one is a preview with an icon toolbar (Replace, Choose from uploads, Focal point, Remove) and a `filename · width×height` chip. |
+| `image` | `{ url, alt, focalX?, focalY? } \| null`. [Focal point](/fields/focal-point) optional. |
 | `richtext` | Tiptap JSON. Render with `<RichText>`. |
 | `tags` | `string[]` |
 | `array(label, fields, { itemLabel, min, max })` | Repeatable list of `fields` |
@@ -44,21 +45,13 @@ authors: fields.references('Authors', 'authors', { required: true }),
 
 ### Create new
 
-Next to the search box, **Create new** opens a panel on the right with the target collection's form. Make the entry without leaving the one you're editing.
-
-- **Publish** creates it live and picks it. **Save draft** creates a draft and picks it, shown as "(draft)". The picker doesn't list drafts, and readers skip them, until you publish.
-- Slug follows the title until you edit it. Errors show per field and keep the panel open.
-- Close or Cancel asks first if you typed anything.
-- A reference field inside the panel has its own **Create new**.
-- Turn it off per field: `fields.reference('Author', 'authors', { createNew: false })`.
+**Create new** beside the search box makes the entry without leaving the form. Turn it off with `fields.reference('Author', 'authors', { createNew: false })`.
 
 ## Reordering lists
 
 `array`, `blocks` and `references` rows have a grip on the left. Drag it to move the row.
 
-- Mouse, touch and pen. A line shows where the row will drop. Letting go away from the list, or pressing Escape, cancels.
-- Keyboard: focus the grip, then ↑ / ↓ move the row one place, Home and End to the top or bottom. Focus stays on the row, and a screen reader hears the new position.
-- An open row stays open while it moves, and a row's validation errors move with it (also when a row is removed). Order is the order readers get.
+- Keyboard: focus the grip, then ↑ ↓ Home End.
 
 ## Groups become tabs
 

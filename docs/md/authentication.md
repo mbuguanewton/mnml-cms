@@ -1,6 +1,7 @@
 ---
 title: "Authentication"
 description: "The built-in password login, or your own auth (Better Auth, Auth.js, Clerk) through an AuthAdapter."
+summary: "One shared password, or plug in your own login."
 url: https://mnml-cms.vercel.app/authentication
 ---
 

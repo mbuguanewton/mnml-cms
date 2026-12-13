@@ -1,6 +1,7 @@
 ---
 title: "Conditional fields"
 description: "Show a field only when other fields match, with showIf."
+summary: "Show a field only when another field matches, with `showIf`."
 url: https://mnml-cms.vercel.app/fields/conditional-fields
 ---
 

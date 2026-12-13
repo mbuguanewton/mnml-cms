@@ -1,12 +1,11 @@
 ---
 title: "Derived values"
 description: "Read-only values computed from an entry's fields (derive, readingTime, plainText)."
+summary: "Values worked out from other fields, like reading time. Never stored."
 url: https://mnml-cms.vercel.app/fields/derived-values
 ---
 
 # Derived values
-
-Extra values computed from an entry's own fields.
 
 ```ts
 import { collection, derive, readingTime } from '@n3wtou/mnml-cms';

@@ -1,6 +1,7 @@
 ---
 title: "Default values"
 description: "Starting values for new entries, items and blocks with default."
+summary: "Give new entries a starting value with `default`."
 url: https://mnml-cms.vercel.app/fields/default-values
 ---
 

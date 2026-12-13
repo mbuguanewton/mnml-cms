@@ -6,8 +6,6 @@
 
 # mnml-cms
 
-A small CMS that lives inside your Next.js site.
-
 - **One config file** defines your content.
 - **The admin** is a route in your app (`/admin`).
 - **Entries** live in your Postgres, one JSON table. No migrations when the model changes.
@@ -148,23 +146,21 @@ Run `drizzle-kit push`. Scripts import the same table from `@n3wtou/mnml-cms/sch
 
 # Agents (MCP)
 
-Let AI agents (Claude Code, Cursor, Zed) edit your content. The CMS has a built-in MCP server. Agents use the same checks as the admin.
+Let AI agents (Claude Code, Cursor, Zed) edit your content. The CMS has a built-in MCP server.
 
-- Agents write drafts. Nothing goes live until `publish`.
-- Agents can't delete or discard alone. An editor approves in the admin.
-- Each agent has its own token. The token's scopes decide what it can do.
-
-Keep the setup in your `src/mnml/` folder, beside the rest of the CMS wiring ([Getting started](https://mnml-cms.vercel.app/getting-started.md#where-files-go)): the `mcp` option below goes in `src/mnml/index.ts`.
+- Agents write drafts. Nothing goes live without `publish`.
+- Deleting or discarding needs an editor's approval.
+- Each token has scopes.
 
 ## Set up
 
-1. Make a token (32+ random characters):
+1. Make a token (32+ characters):
 
    ```sh
    openssl rand -hex 32
    ```
 
-2. Put it in your env: `.env.local` locally, your host's settings in production.
+2. Add it to `.env.local`, and to your host's settings:
 
    ```sh
    MNML_AGENT_TOKEN=…
@@ -181,125 +177,11 @@ Keep the setup in your `src/mnml/` folder, beside the rest of the CMS wiring ([G
    });
    ```
 
-Done. The server lives at `<apiPath>/mcp`, e.g. `https://your-site.com/api/mnml/mcp`. Your route file (`export const { GET, POST } = cms.handlers`) already serves it.
-
-- No token set (and no `adminTokens`): the route is off (404).
-- Token under 32 characters: ignored, with a warning in the log.
-
-## Tokens
-
-The agent sends `Authorization: Bearer <token>`. It must match the value in your site's env exactly.
-
-| Option | What it does |
-| --- | --- |
-| `token` | The secret, e.g. `process.env.MNML_AGENT_TOKEN`. Unset: ignored. |
-| `name` | Shown as `change.by` in `onChange`, and on approval requests. Default `'agent'`. |
-| `scopes` | What the token can do. Default `['read', 'draft']`. |
-| `collections` | Only these keys, e.g. `['posts']`. Default: all. |
-
-One token per agent or person. Then each has its own scopes and name, and you can revoke one alone. To rotate, change the value on the site and in the agent.
-
-```ts
-mcp: {
-  tokens: [
-    { name: 'newton', token: process.env.MNML_TOKEN_NEWTON, scopes: ['read', 'draft', 'publish'] },
-    { name: 'blog-bot', token: process.env.MNML_TOKEN_BOT, collections: ['posts'] },
-  ],
-},
-```
-
-### Tokens from the admin
-
-Let editors make tokens in the admin instead of env vars:
-
-```ts
-mcp: { adminTokens: true },
-```
-
-- **Agent access** appears in the sidebar (under Tools).
-- Create: name, scopes (default `read` + `draft`), content (default all). The token (`mnml_…`) shows **once**, with a ready `claude mcp add` command. Copy it then.
-- Stored as a SHA-256 hash in the entries table. No migration.
-- The list shows each token's scopes, content, created and last used (updated at most once a minute).
-- **Revoke** cuts access on the agent's next request.
-- Config tokens still work alongside, and show in the list as "from config". Names are unique across both.
-- **Revoke** on a config token only explains what to do: remove it from the `mcp.tokens` option (or its environment variable) and redeploy. It keeps working until then, since it lives in your config, not in the database.
-
-### Scopes
-
-| Scope | Can | Tools |
-| --- | --- | --- |
-| `read` | Read schema and entries, drafts too | `get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `validate_entry`, `diff_entry`, `get_preview_url` |
-| `draft` | Create entries, save drafts, import images | `create_entry`, `update_entry`, `upload_media_from_url` |
-| `publish` | Go live, go offline, ask to discard | `publish`, `unpublish`, `discard_draft` |
-| `delete` | Ask to delete | `delete_entry` |
-
-- Scopes don't include each other. List each one you want.
-- Agents only see tools they have scopes for. Others fail with the missing scope's name.
-- A singleton without `drafts: true` has no draft: saving it goes live. So `update_entry` on it needs `publish` too.
-
-## Tools
-
-| Tool | What it does |
-| --- | --- |
-| `get_schema` | All content the token can use. Each field as JSON Schema: type, required, options, limits. Call first. |
-| `list_entries` | A collection's entries: `status`, `createdAt`, `updatedAt`, `hasDraftChanges`. Filter, sort, page. |
-| `get_entry` | One entry, latest version, drafts included. Shows a waiting approval request. Rich text as JSON or Markdown. |
-| `search` | Find text in entries, rich text too. Latest versions, drafts included. |
-| `search_content` | Best passages from published content, by meaning and words. Only with [`search`](https://mnml-cms.vercel.app/search.md) on. |
-| `validate_entry` | Check data, save nothing. Returns errors per field. |
-| `diff_entry` | Fields where the draft differs from live. |
-| `get_preview_url` | Link to see the draft on your site. Editors only. |
-| `create_entry` | New collection entry, as a draft. Slug comes from the title unless given. Missing fields get their default. |
-| `update_entry` | Change some fields. The rest stay. |
-| `upload_media_from_url` | Copy an https image (4 MB max) into your storage. Returns a value for an `image` field. |
-| `publish` | Make the latest version live. |
-| `unpublish` | Take an entry off the site. It becomes a draft. |
-| `discard_draft` | Ask to throw away unpublished changes. |
-| `delete_entry` | Ask to delete an entry. |
-
-- Bad data returns errors per field, same checks as the admin.
-- Unknown field names fail. They are never dropped silently.
-
-### Rich text
-
-Agents write rich text as Markdown. The server turns it into Tiptap JSON.
-
-```json
-{ "title": "Hello", "content": "## Intro\n\nSome **bold** text and a [link](https://x.com).\n\n- one\n- two" }
-```
-
-- Works: headings, **bold**, *italic*, ~~strike~~, `code`, links, lists, quotes, code blocks, images, `---`.
-- Tables and raw HTML: refused with a field error. Send Tiptap JSON (`{ "type": "doc", "content": [...] }`) for those.
-- References and your own editor nodes: Tiptap JSON only.
-- Works in nested fields too (groups, arrays, blocks).
-
-To read rich text as Markdown, pass `richText: 'markdown'` to `get_entry` or `list_entries`. It's shorter than JSON. Nodes Markdown can't show come out as `<!-- mnml:<type> -->`, and the result has `lossy: true`. Don't write that Markdown back, or those nodes are lost.
-
-## Drafts
-
-Same rules as [Drafts and publishing](https://mnml-cms.vercel.app/drafts-and-publishing.md):
-
-- `create_entry`: a draft. 404 on the site.
-- `update_entry` on a published entry: live version stays. The edit waits beside it (orange dot in the admin).
-- `publish`: live, and the site revalidates.
-
-`get_preview_url` gives `<apiPath>/preview/open?key=…&slug=…`. It opens the page in Draft Mode, only for editors signed in to the admin. Everyone else goes to login.
-
-## Approval
-
-`delete_entry` and `discard_draft` change nothing. They create a request and return `status: 'awaiting_approval'` plus `approveUrl` (the entry's admin page).
-
-- The list shows **Awaiting approval**.
-- The entry page shows the request with **Reject** and **Approve**.
-- Discard is refused if the draft changed after the request.
-- One request per entry. A new one replaces the old.
-- Publishing the draft drops a discard request.
-
-`get_entry` returns a waiting request as `awaitingApproval`.
+Done. The server is at `<apiPath>/mcp`, e.g. `https://your-site.com/api/mnml/mcp`. With no token the route is a 404. A token under 32 characters is ignored.
 
 ## Connect an agent
 
-Locally, use `http://localhost:3000/api/mnml/mcp`. The header must be `Authorization`, value `Bearer <token>`.
+Locally, use `http://localhost:3000/api/mnml/mcp`.
 
 ### Claude Code
 
@@ -307,7 +189,7 @@ Locally, use `http://localhost:3000/api/mnml/mcp`. The header must be `Authoriza
 claude mcp add --transport http mnml https://your-site.com/api/mnml/mcp --header "Authorization: Bearer $MNML_AGENT_TOKEN"
 ```
 
-Or commit `.mcp.json` so your whole team gets it. The token comes from each person's env, never from git:
+Or commit `.mcp.json` for the team. The token stays in each person's env:
 
 ```json
 {
@@ -336,7 +218,7 @@ In `settings.json`:
 
 ### Cursor
 
-In `~/.cursor/mcp.json`. It holds the token, so keep it out of git.
+In `~/.cursor/mcp.json`. Keep it out of git:
 
 ```json
 {
@@ -349,17 +231,55 @@ In `~/.cursor/mcp.json`. It holds the token, so keep it out of git.
 }
 ```
 
-### Claude connectors
+Claude.ai and the Claude apps' connectors don't work yet: they need OAuth.
 
-Not yet. Connectors in claude.ai and the Claude apps need OAuth, and the server doesn't support it yet. Use a client that can send a header.
+## Tokens
+
+One token per agent or person, so you can revoke each alone.
+
+| Option | |
+| --- | --- |
+| `token` | The secret, from env. |
+| `name` | Shown in `onChange` and approvals. Default `'agent'`. |
+| `scopes` | Default `['read', 'draft']`. |
+| `collections` | Only these keys, e.g. `['posts']`. Default all. |
+
+### Tokens from the admin
+
+```ts
+mcp: { adminTokens: true },
+```
+
+Editors get **Agent access** in the sidebar to make and **Revoke** tokens. A new token shows **once**. Tokens from your config are removed in the config, then redeploy.
+
+## Scopes
+
+| Scope | Can | Tools |
+| --- | --- | --- |
+| `read` | Read schema and entries, drafts too | `get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `validate_entry`, `diff_entry`, `get_preview_url` |
+| `draft` | Create, save drafts, import images | `create_entry`, `update_entry`, `upload_media_from_url` |
+| `publish` | Go live or offline, ask to discard | `publish`, `unpublish`, `discard_draft` |
+| `delete` | Ask to delete | `delete_entry` |
+
+- Scopes don't include each other. List each one.
+- A singleton without `drafts: true` goes live on save, so `update_entry` on it needs `publish` too.
+- `search_content` needs [`search`](https://mnml-cms.vercel.app/search.md).
+
+## Writing content
+
+- Rich text can be Markdown. Tables, raw HTML, references and your own nodes need Tiptap JSON.
+- Read with `richText: 'markdown'` for shorter output. If the result says `lossy: true`, don't write it back.
+- Unknown field names fail.
+- `get_preview_url` opens the draft on your site, for signed-in editors.
+
+## Approval
+
+`delete_entry` and `discard_draft` only ask. The agent gets `awaiting_approval` and a link. The editor presses **Approve** or **Reject** on the entry page.
 
 ## Security
 
-- Tokens live in env vars. Never commit them.
+- Never commit tokens.
 - Give the fewest scopes. `['read', 'draft']` can't change the live site.
-- Limit with `collections` when you can.
-- `upload_media_from_url` only fetches public https hosts. Private, loopback and link-local addresses are refused, on every redirect too.
-- Browser requests from other sites are refused, same as the admin.
 
 ---
 
@@ -379,7 +299,7 @@ Every field takes `{ required, help }`.
 | `select(label, ['a', 'b'] as const)` | `'a' \| 'b' \| null`. Options can have [labels](https://mnml-cms.vercel.app/fields/select-labels.md). |
 | `reference(label, 'authors')` | `string \| null`: a published entry's slug. Read with `cms.getEntry`. |
 | `references(label, 'posts', { min, max })` | `string[]`: published slugs, in order. Read with `cms.getEntries`. |
-| `image` | `{ url, alt, focalX?, focalY? } \| null`. [Focal point](https://mnml-cms.vercel.app/fields/focal-point.md) optional. In the admin: an empty field is a drop zone (drop, click or browse); a filled one is a preview with an icon toolbar (Replace, Choose from uploads, Focal point, Remove) and a `filename · width×height` chip. |
+| `image` | `{ url, alt, focalX?, focalY? } \| null`. [Focal point](https://mnml-cms.vercel.app/fields/focal-point.md) optional. |
 | `richtext` | Tiptap JSON. Render with `<RichText>`. |
 | `tags` | `string[]` |
 | `array(label, fields, { itemLabel, min, max })` | Repeatable list of `fields` |
@@ -407,21 +327,13 @@ authors: fields.references('Authors', 'authors', { required: true }),
 
 ### Create new
 
-Next to the search box, **Create new** opens a panel on the right with the target collection's form. Make the entry without leaving the one you're editing.
-
-- **Publish** creates it live and picks it. **Save draft** creates a draft and picks it, shown as "(draft)". The picker doesn't list drafts, and readers skip them, until you publish.
-- Slug follows the title until you edit it. Errors show per field and keep the panel open.
-- Close or Cancel asks first if you typed anything.
-- A reference field inside the panel has its own **Create new**.
-- Turn it off per field: `fields.reference('Author', 'authors', { createNew: false })`.
+**Create new** beside the search box makes the entry without leaving the form. Turn it off with `fields.reference('Author', 'authors', { createNew: false })`.
 
 ## Reordering lists
 
 `array`, `blocks` and `references` rows have a grip on the left. Drag it to move the row.
 
-- Mouse, touch and pen. A line shows where the row will drop. Letting go away from the list, or pressing Escape, cancels.
-- Keyboard: focus the grip, then ↑ / ↓ move the row one place, Home and End to the top or bottom. Focus stays on the row, and a screen reader hears the new position.
-- An open row stays open while it moves, and a row's validation errors move with it (also when a row is removed). Order is the order readers get.
+- Keyboard: focus the grip, then ↑ ↓ Home End.
 
 ## Groups become tabs
 
@@ -453,7 +365,7 @@ sections: fields.blocks('Sections', { hero, text }, { min: 1 }),
 
 # Blocks
 
-`blocks`: a page of different kinds of sections, each kind with its own fields.
+Each kind of section has its own fields.
 
 ```ts
 sections: fields.blocks('Sections', {
@@ -511,21 +423,13 @@ selectLabel(config.posts.fields.category, post.category);
 | `date` | A day (`YYYY-MM-DD`), no time zone |
 | `datetime` | A moment in UTC, one format: `2026-11-18T14:30:00.000Z` |
 
-## In the admin
+## `datetime`
 
-- Type the date as `YYYY-MM-DD`. A day that doesn't exist (`2026-02-30`) is marked invalid and isn't saved.
-- Or press the calendar button: arrows move by day and week, Home/End to the week's start and end, PageUp/PageDown by month (with Shift by year), Enter picks, Escape closes.
-- The week starts on the browser locale's first day (Monday when unknown).
-- `datetime`: one box, `YYYY-MM-DD HH:mm`. The calendar has a time row (hour and minute lists, type a number to jump) and a Done button; picking a day keeps the time and moves on to it. No native time popup.
-- Touch screens get the browser's own picker.
+- Edited in the editor's own time zone, stored in UTC.
+- Sorts by time with `listEntries({ orderBy })`.
+- API values need `Z` or an offset (`2026-11-18T17:30+03:00`).
+- `showIf` can test a value or `{ empty: true }`, not `gt` or `lt`.
 - Your own picker: the `DatePicker` slot ([Custom admin UI](https://mnml-cms.vercel.app/custom-admin-ui.md)).
-
-`datetime`:
-
-- One format, so `listEntries({ orderBy })` sorts by time.
-- Admin edits it in the editor's time zone, named under the input.
-- API values need `Z` or an offset (`2026-11-18T17:30+03:00`). Converted to UTC.
-- `showIf` can test a value or `{ empty: true }`. `gt`, `lt`… are numbers only.
 
 On your site, pick the display time zone. The server's is usually UTC.
 
@@ -543,8 +447,7 @@ The part of an image to keep in frame when cropped.
 
 ## In the admin
 
-- **Focal point** (crosshair button in the toolbar over the image) shows the whole image over the preview. Click the spot, or arrow keys (5%; 1% with Shift).
-- **Reset** removes it. **X** (or Escape) closes focal mode. A new upload clears it.
+Press the crosshair button on the image, then click the spot to keep (or use arrow keys). **Reset** removes it.
 
 ## Stored value
 
@@ -628,8 +531,6 @@ badge: fields.text('Badge', { showIf: { type: ['link', 'video'], price: { gt: 0 
 <!-- https://mnml-cms.vercel.app/fields/derived-values.md -->
 
 # Derived values
-
-Extra values computed from an entry's own fields.
 
 ```ts
 import { collection, derive, readingTime } from '@n3wtou/mnml-cms';
@@ -735,10 +636,9 @@ export const generateStaticParams = async () => (await cms.listSlugs('posts')).m
 
 What to know:
 
-- **Edits go live.** Each save or delete revalidates `'/'` (layout) by default. Publish refreshes the page and lists; unpublish gives a 404. Narrow it with the `revalidate` option.
-- **Drafts preview fine** on static routes. Leave `dynamicParams` at its default: `listSlugs` returns published slugs only, so `dynamicParams = false` would 404 a draft.
-- **Keep request APIs off public pages.** `cms.isAdmin()`, `cookies()`, `headers()` and `searchParams` make that page dynamic.
-- `/admin` and the API route are always dynamic.
+- **Edits go live.** Each save or delete revalidates the whole site. Narrow it with the `revalidate` option.
+- **Keep `dynamicParams` at its default**, or drafts 404 in preview.
+- **Keep request APIs off public pages.** `cms.isAdmin()`, `cookies()`, `headers()` and `searchParams` make a page dynamic.
 
 ## Caching
 
@@ -748,12 +648,11 @@ Out of the box, a read is de-duplicated within one request only. Every request t
 createCms(config, { cache: true }); // or { revalidate: 600 }
 ```
 
-- Covers `getSingleton`, `getEntry`, `getEntries`, `listEntries` and `listSlugs`. Each save, publish, unpublish or delete drops what was cached for that collection, so edits show at once.
-- Your own `revalidate` option does not stop that. It only replaces the default `revalidatePath`.
-- Draft Mode, `all: true` and the admin always read fresh data.
-- `revalidate` (seconds, default 3600) is the longest a read lives. Content written outside the CMS (`db:import`, `sync`, SQL, another app) does not drop the cache, so it shows up after this time. Lower it if you write that way often.
-- Next stores each cached value up to about 2 MB. A longer list is read from the database each time. Use `limit`, or `getEntries`, on huge collections.
-- Built on Next's `unstable_cache`, which Next replaced with `use cache`. On an app with `cacheComponents` on, test it before relying on it.
+- Saving, publishing or deleting drops the cache, so edits show at once.
+- `revalidate` (default 3600 seconds) is how long a read lives. Content written outside the CMS (`db:import`, `sync`, SQL) shows up after it.
+- Draft Mode, `all: true` and the admin always read fresh.
+- Next caches up to about 2 MB per read. On huge collections use `limit` or `getEntries`.
+- On an app with `cacheComponents` on, test first.
 
 ## Stale values
 
@@ -776,9 +675,7 @@ Items have `createdAt` / `updatedAt` (`Date`; `null` for a never-saved draft in 
 
 ## Live preview
 
-Render `<cms.PreviewBanner />` in your site layout. Only previewing editors see it; pages stay static for everyone else.
-
-Saving revalidates the whole site (`revalidatePath('/', 'layout')`). Change it with `revalidate`.
+Render `<cms.PreviewBanner />` in your site layout. Only previewing editors see it.
 
 ---
 
@@ -786,33 +683,34 @@ Saving revalidates the whole site (`revalidatePath('/', 'layout')`). Change it w
 
 # Search
 
-Search the published content from your own code, an agent or a RAG pipeline. Off by default.
+Search published content from your code, an agent or a RAG pipeline. Off by default.
 
-The package cuts each published entry into passages and keeps an **index** up to date. The index is yours, like [image storage](https://mnml-cms.vercel.app/image-storage.md): Postgres, Mongo, Convex, Algolia, Pinecone… with or without embeddings. The package ships no index and no embedding code, so it never ties you to a database or a provider. Below are working examples to copy.
+The package splits each published entry into passages. You store them in your own **index** (Postgres, Mongo, Algolia, Pinecone…). The package ships no index and no embedding code.
 
-```ts filename="src/mnml/index.ts"
-export const cms = createCms(config, {
-  storage: myStorage, // any storage
-  auth: { password: process.env.ADMIN_PASSWORD, secret: process.env.ADMIN_SESSION_SECRET },
-  search: { index: myIndex },
-});
-```
+## Set up
+
+1. Write a `SearchIndex`, or copy an example below.
+2. Pass it to `createCms`:
+
+   ```ts filename="src/mnml/index.ts"
+   export const cms = createCms(config, {
+     // …
+     search: { index: myIndex },
+   });
+   ```
+
+3. Content already there? Run `cms.search.reindex()` once.
 
 ```ts
 const hits = await cms.search('how do refunds work', { collections: ['posts'], limit: 5 });
 // [{ key, slug, title, url, field, snippet, text, score }]
 ```
 
-- Each hit is the best passage of one entry, best first.
-- `text` is the whole passage (up to about 1,600 characters). Hand it to a model as is.
-- `snippet` is a short piece around the match, for a results page.
-- `slug` is `null` for a singleton. `url` is the page on your site, or `null`.
-- `score`: higher is better. Compare scores only inside one result list.
-- Drafts are never indexed or returned. Unpublished and deleted entries drop out.
+- One hit per entry, best first.
+- `text` is the whole passage, for a model. `snippet` is a short piece, for a results page.
+- Drafts are never indexed.
 
 ## The index
-
-A `SearchIndex` has three methods and one optional one:
 
 ```ts
 import type { SearchIndex } from '@n3wtou/mnml-cms/next';
@@ -828,129 +726,38 @@ export const myIndex: SearchIndex = {
   async query(q, { collections, limit }) {
     return [];
   },
-  // Optional: drop every entry whose id is not in `live` (used by reindex).
+  // Optional: drop every entry whose id is not in `live`.
   async prune(live) {},
 };
 ```
 
-- `put` gets only published entries, never drafts.
-- Make `put` one statement or transaction where you can: delete what the entry no longer has and write the rest together. Then two saves of one entry cannot leave half of each.
-- Each chunk has a `hash`. Skip passages whose hash you already hold, so unchanged text is not embedded again.
-- `query` may return several passages of one entry. The package keeps the best of each, so it asks for about three times as many passages as results.
-- The index can live in another system from the entries. That is the normal case for Algolia and Typesense.
+Tips:
 
-Helpers, exported from `@n3wtou/mnml-cms/next` and `/sync`:
+- Make `put` one statement or transaction.
+- Skip chunks whose `hash` you already have, so you don't embed them again.
 
-- `searchEntry(config, key, slug, data)`: the id, title, link and passages of one entry, if you want to feed an index yourself.
-- `fuseMatches([wordMatches, vectorMatches])`: merges ranked lists (reciprocal rank fusion), for hybrid search.
+## Examples to copy
 
-## Example: Postgres full-text
-
-Words only, with stemming and ranking. No extension, no API key. This is the whole adapter; the repo's example has it as [`postgres-search.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/postgres-search.ts).
-
-```sql
-create table if not exists mnml_chunks (
-  entry text not null,
-  idx int not null,
-  key text not null,
-  slug text,
-  title text not null,
-  url text,
-  field text not null,
-  text text not null,
-  tsv tsvector generated always as (to_tsvector('english', title || ' ' || text)) stored,
-  primary key (entry, idx)
-);
-create index if not exists mnml_chunks_tsv_idx on mnml_chunks using gin (tsv);
-```
-
-```ts filename="src/mnml/postgres-search.ts"
-import { neon } from '@neondatabase/serverless';
-import type { SearchIndex, SearchMatch } from '@n3wtou/mnml-cms/sync';
-
-export function postgresSearch(url: string | undefined): SearchIndex {
-  // Created when first used, so a build without DATABASE_URL still works.
-  const db = () => neon(url ?? '');
-  return {
-    async put({ id, key, slug, title, url, chunks }) {
-      // Upsert the passages and delete the ones past the end, in one statement.
-      await db()`
-        with up as (
-          insert into mnml_chunks (entry, idx, key, slug, title, url, field, text)
-          select ${id}, i, ${key}, ${slug}, ${title}, ${url}, f, t
-          from unnest(${chunks.map((c) => c.idx)}::int[], ${chunks.map((c) => c.field)}::text[], ${chunks.map((c) => c.text)}::text[]) as c(i, f, t)
-          on conflict (entry, idx) do update set key = excluded.key, slug = excluded.slug, title = excluded.title, url = excluded.url, field = excluded.field, text = excluded.text
-        )
-        delete from mnml_chunks where entry = ${id} and idx >= ${chunks.length}`;
-    },
-    async remove(id) {
-      await db()`delete from mnml_chunks where entry = ${id}`;
-    },
-    async prune(live) {
-      await db()`delete from mnml_chunks where entry <> all(${live})`;
-    },
-    async query(q, { collections, limit }) {
-      // Any word matches; passages with more of them rank higher.
-      const words = (q.match(/[\p{L}\p{N}]+/gu) ?? []).join(' or ');
-      const rows = await db()`
-        select key, slug, title, url, field, text, ts_rank_cd(tsv, query) as score
-        from mnml_chunks, websearch_to_tsquery('english', ${words}) as query
-        where tsv @@ query and (${collections ?? null}::text[] is null or key = any(${collections ?? null}))
-        order by score desc limit ${limit}`;
-      return rows.map((r) => ({ ...(r as SearchMatch), score: Number(r.score) }));
-    },
-  };
-}
-```
-
-Any Postgres client works the same way: swap Neon's `sql` for your own.
-
-## Example: search by meaning (pgvector)
-
-[`pgvector-search.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/pgvector-search.ts) wraps the Postgres example for the words, keeps vectors in a second table, and merges both lists with `fuseMatches`. Embedding is a function you pass:
+| For | Files |
+| --- | --- |
+| Postgres full-text (words, no API key) | [`postgres-search.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/postgres-search.ts), [`search.sql`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/scripts/search.sql) |
+| pgvector (words and meaning) | [`pgvector-search.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/pgvector-search.ts), [`search-vectors.sql`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/scripts/search-vectors.sql) |
 
 ```ts
 search: { index: pgvectorSearch({ url: process.env.DATABASE_URL, embed: geminiEmbed(), model: 'gemini-embedding-001' }) },
 ```
 
-The file has `openaiEmbed()` and `geminiEmbed()`, both small `fetch` calls. Gemini is tested against the real API, including a Spanish query finding English text. Voyage, Cohere or a local model work the same.
-
-1. `create extension if not exists vector;` and the vectors table: [`search-vectors.sql`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/scripts/search-vectors.sql). Neon, Supabase and most hosts have pgvector.
-2. `cms.search.reindex()`. Run it again when you change the model: the model is stored with each vector, so old and new vectors are never mixed.
-
-Good to know:
-
-- Vector search always returns the nearest entries, even for a query with no real match. Cut by `score` or show fewer results if that matters.
-- Embed in `put` after the words are stored, so a provider outage never makes new content unsearchable.
-- Embedding calls the network, so that `put` is not one statement. If two saves of one entry overlap, `reindex()` repairs it.
-- If embedding the query fails, answer from the words only.
-
-## Other databases
-
-The pieces are the same everywhere: store passages on `put`, delete them on `remove`, search them on `query`.
-
-- **MongoDB:** an Atlas Search index (text) and Atlas Vector Search on a collection of passages. `put`: delete the entry's passages and insert the new ones. `query`: `$search` and/or `$vectorSearch`.
-- **Convex:** a table of passages with a search index and a vector index. `put` and `remove` call mutations, `query` calls a query function.
-- **Firebase:** Firestore has no full-text or vector search. Use Typesense, Algolia, Meilisearch or Vertex AI Vector Search as the index.
-- **Hosted vector databases** (Pinecone, Turbopuffer, Qdrant): `put` upserts vectors with the passage as metadata, `remove` deletes by entry, `query` embeds and searches.
-
-These are not shipped as packages: your database, your embeddings, your adapter.
-
 ## Reindex
 
-`reindex()` puts every published entry into the index, then calls `prune`. Run it:
+`cms.search.reindex()` indexes every published entry. Run it after:
 
-- after turning `search` on for a site with content,
-- after [moving content](https://mnml-cms.vercel.app/moving-content.md) between databases,
-- after changing your embedding model or index.
+- turning search on,
+- [moving content](https://mnml-cms.vercel.app/moving-content.md),
+- changing your embedding model or index.
 
-```ts
-const { entries, chunks, failed } = await cms.search.reindex();
-```
+It returns `{ entries, chunks, failed }`. Run again to retry failed ones.
 
-One entry that fails (say, your embedding provider rejects it) does not stop the rest. It is listed in `failed` as `{ key, slug, message }`, and its old passages are kept. Run `reindex()` again to retry.
-
-Scripts and cron jobs can run it without Next.js, with the same storage and index as `createCms`:
+In a script, without Next.js:
 
 ```ts filename="scripts/reindex.ts"
 import { createSearch, drizzleStorage, neonDatabase } from '@n3wtou/mnml-cms/sync';
@@ -958,40 +765,29 @@ import config from '../mnml.config';
 import { postgresSearch } from '../src/mnml/postgres-search';
 
 const url = process.env.DATABASE_URL;
-const { failed } = await createSearch(config, { storage: drizzleStorage(neonDatabase(url)), index: postgresSearch(url) }).reindex();
-if (failed.length) process.exitCode = 1;
+await createSearch(config, { storage: drizzleStorage(neonDatabase(url)), index: postgresSearch(url) }).reindex();
 ```
 
 ## What gets indexed
 
-- Text, textarea, rich text and tags fields, also inside groups, lists and blocks.
-- Not the title field (every passage carries the entry's title instead), numbers, dates, links, images, selects or references.
-- Long fields are split at paragraphs and sentences into passages of about 400 tokens.
-
-## For agents
-
-With the [MCP server](https://mnml-cms.vercel.app/agents.md) on, agents get a `search_content` tool (scope `read`). It returns the best passages with their entry, field, link and text, limited to the collections the token can read. The older `search` tool stays: it finds exact text in the latest versions, drafts included, for editing.
+Text, textarea, rich text and tags fields, also inside groups, lists and blocks, plus the entry's title. Not numbers, dates, links, images, selects or references.
 
 ## Public route
+
+Off by default. It gives anyone the full passage text.
 
 ```ts
 search: { index: myIndex, route: ['posts', 'pages'] },
 ```
 
-Turns on `GET <apiPath>/search?q=…&collections=posts&limit=10` (JSON `{ ok, results }`). It answers anyone, with the full text of each passage, so it is off by default.
+`GET <apiPath>/search?q=…&collections=posts&limit=10`
 
-- `route: true` searches every collection and singleton. A list of keys limits it to those. Use the list: a collection you publish but never show on the site would otherwise be searchable.
-- `cms.search()` in your own code is never limited by the list.
-- `q` up to 200 characters. `limit` up to 20. Only published content.
-- 30 searches a minute for each client and 300 in all. Over that: `429` with `Retry-After`.
-- The counts are kept in memory on each server, and clients are told apart by `x-forwarded-for`. Treat it as a guard, not a quota. If the index costs money per search, also limit the route at your host or CDN.
+- List only collections your site shows. `route: true` opens all of them.
+- 30 searches a minute per client, 300 in all, per server. If each search costs money, also limit at your host or CDN.
 
-## Options
+## For agents
 
-| Option | Default | |
-| --- | --- | --- |
-| `index` | required | Your `SearchIndex`. |
-| `route` | `false` | Turns on the public route: `true` (everything) or a list of collection keys. |
+With the [MCP server](https://mnml-cms.vercel.app/agents.md) on, agents get a `search_content` tool.
 
 ---
 
@@ -999,76 +795,55 @@ Turns on `GET <apiPath>/search?q=…&collections=posts&limit=10` (JSON `{ ok, re
 
 # Assistant
 
-A chat panel in the admin. A button at the bottom right opens it. Off by default.
+Off by default. Opens from the button at the bottom right.
 
-The panel is a column of the admin, beside the page: opening it pushes the page over instead of covering it (on a phone it covers the page). On a window under 1440px wide the sidebar shrinks to icons while the panel is open; the editor can also collapse or expand it with **Collapse** at the bottom of the sidebar, and the choice is remembered in the browser. The entry preview pane shows only when the page has room for it.
-
-Whether the panel is open is in the address: `?assistant=1`. A link with it opens the panel, a reload keeps it open, and closing takes it off. When the editor goes to another page the panel stays open with a fresh chat for that page; the earlier chat is in History.
-
-The assistant knows the page the editor has open: the fields and their current values. Editors can:
-
-- **Ask about the content.** "Which posts mention refunds?" It searches the published content and answers from it.
-- **Ask it to write.** "Write a summary", "Suggest a better title", "Fill in the empty fields". What it writes goes into the form as an **unsaved edit**. The editor reads it, changes it or presses **Undo**, then saves or publishes as usual.
-
-The assistant can read content. It cannot save, publish, unpublish or delete anything. Only the editor does that.
+- Editors ask about the content: "Which posts mention refunds?"
+- Editors ask it to write: "Suggest a better title". The text goes into the form as an unsaved edit. They keep it, change it or press **Undo**.
+- It cannot save, publish or delete.
 
 ## Turn it on
-
-Install the [AI SDK](https://ai-sdk.dev) (`ai`). The package has no provider code of its own, and sites that don't use the assistant never load it.
 
 ```sh
 npm i ai
 ```
 
-Then pass an assistant to `createCms`. The easiest model is an [AI Gateway](https://vercel.com/ai-gateway) id: no provider package, one key.
-
 ```ts filename="src/mnml/index.ts"
 import { assistant } from '@n3wtou/mnml-cms/ai';
 
 export const cms = createCms(config, {
-  database: neonDatabase(process.env.DATABASE_URL),
-  auth: { password: process.env.ADMIN_PASSWORD, secret: process.env.ADMIN_SESSION_SECRET },
+  // …
   ai: assistant({ model: 'anthropic/claude-sonnet-5-5' }),
 });
 ```
 
-Set `AI_GATEWAY_API_KEY` in `.env.local`. On Vercel no key is needed: it signs in by itself. Model ids are `provider/model`, as listed in the [Gateway's model list](https://vercel.com/ai-gateway/models). The Gateway also gives you fallbacks, spend budgets and logs, so you don't build those.
+Set `AI_GATEWAY_API_KEY` in `.env.local`. On Vercel no key is needed.
 
-The key stays on the server. The browser only talks to `<apiPath>/ai/chat`.
+For answers by meaning, turn on [search](https://mnml-cms.vercel.app/search.md) too.
 
-For answers about the whole site, turn on [search](https://mnml-cms.vercel.app/search.md) too. Without it, the assistant can still list and read entries and search by keyword, but not by meaning.
+## Model
 
-Replies are shown as Markdown by a small built-in renderer. To use your own (for tables or code highlighting), give the `Markdown` slot of the [custom admin UI](https://mnml-cms.vercel.app/custom-admin-ui.md) a component.
-
-## Choosing a model
-
-`model` is a Gateway id string, or any AI SDK model. To go to a provider directly, install its package:
+`model` is an [AI Gateway](https://vercel.com/ai-gateway/models) id (`provider/model`), or any [AI SDK](https://ai-sdk.dev/providers) model:
 
 ```ts
-import { google } from '@ai-sdk/google'; // npm i @ai-sdk/google, key in GOOGLE_GENERATIVE_AI_API_KEY
+import { google } from '@ai-sdk/google'; // npm i @ai-sdk/google, set GOOGLE_GENERATIVE_AI_API_KEY
 
 ai: assistant({ model: google('gemini-2.5-flash') }),
 ```
 
-`@ai-sdk/anthropic`, `@ai-sdk/openai` and many more work the same way, and so does any OpenAI-compatible endpoint (a local model, for example). See the [AI SDK providers](https://ai-sdk.dev/providers).
+## Options
 
-## Name and tone
-
-Give it a name and a voice. The name is what the button and the panel are called, and what the model calls itself. The tone is how it answers and how it writes into fields.
-
-```ts
-ai: assistant({
-  model: 'anthropic/claude-sonnet-5-5',
-  name: 'Scribe', // default 'Assistant'
-  tone: 'Friendly and concise. Plain words, no jargon.',
-}),
-```
-
-Write the tone in your own words: "Formal, British spelling", "Short sentences, no exclamation marks". It applies to the answers and to the text the assistant puts in fields.
+| Option | |
+| --- | --- |
+| `model` | Required. |
+| `name` | Name of the panel and button. Default `Assistant`. Up to 40 characters. |
+| `tone` | How it writes, in your words: "Formal, British spelling". Up to 300 characters. |
+| `tools` | Your own tools. |
+| `maxSteps` | Most model turns for one question. Default 6. |
+| `store` | Keeps every question in your database. |
 
 ## Your own tools
 
-Give the assistant tools of your own, made with `tool()` from `ai`: a price from your shop API, stock from your warehouse, a style guide.
+Make them with `tool()` from `ai`:
 
 ```ts
 import { tool } from 'ai';
@@ -1086,69 +861,40 @@ ai: assistant({
 }),
 ```
 
-The panel shows "Using productPrice…" while a tool runs. A tool that throws doesn't stop the answer: the model is told it failed.
+- Tools run on your server and can do anything your code does. Keep them to reading.
+- For tools on some pages only, pass a function: `({ page }) => (page.key === 'posts' ? { productPrice } : {})`.
+- Don't reuse a built-in name: `get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `fill_field`, `fill_entry`.
+- Using `cms` inside a tool? Write the `execute` return type.
 
-A function gets the open page, so a tool can exist only where it belongs:
+## CMS tools in your own code
 
-```ts
-tools: ({ page }) => (page.key === 'posts' ? { productPrice } : {}),
-```
-
-`page` is `{ key, slug }` of the entry the editor has open, or empty on other screens. A tool can use your `cms` too (`cms.getEntry`, `cms.search`); write the `execute` return type out when you do, because `cms` is the value being built.
-
-- Your tools run on your server for signed-in editors only, and can do whatever your code does, including writes. Keep them to reading. The assistant's own way to change content is the form, and the editor reviews that.
-- A tool can't have the name of a built-in one (`get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `fill_field`, `fill_entry`).
-- A tool can't see or change the form. Only `fill_field` and `fill_entry` do, and what they put in is checked first.
-
-## The CMS's tools in your own code
-
-`cms.tools()` returns read tools in the AI SDK's format, so you can give an agent or a RAG pipeline of your own access to the content:
+`cms.tools()` gives read tools in AI SDK format, for your own agent or chatbot:
 
 ```ts
-import { streamText } from 'ai';
-
-const result = streamText({
-  model: 'anthropic/claude-sonnet-5-5',
-  tools: { ...cms.tools(), productPrice },
-  prompt: 'Which posts talk about refunds?',
-});
+const result = streamText({ model, tools: cms.tools(), prompt: 'Which posts talk about refunds?' });
 ```
 
-By default they see the **published** content only: search (when [`search`](https://mnml-cms.vercel.app/search.md) is on), the schema, and published list and get. That is safe behind a public chatbot. They cannot write. `cms.tools({ collections: ['posts'] })` limits what they can see.
+- Published content only. Safe for a public chatbot.
+- `cms.tools({ collections: ['posts'] })` limits what they see.
+- `cms.tools({ drafts: true })` adds drafts. Signed-in editors only.
 
-`cms.tools({ drafts: true })` adds drafts and unpublished edits, which is what the admin's assistant sees. Use it only for signed-in editors, never in a public route.
+## Chat history
 
-## Earlier chats
-
-**New chat** starts a fresh conversation. The ones before stay: a **History** button in the panel lists the earlier chats of the page the editor has open, newest first, and opens one to read or carry on in. An entry only sees its own chats, and the dashboard and list screens share one list.
-
-By default the chats are kept in the editor's browser (`localStorage`):
-
-- They are not on your server or in your database, and not shared between editors or devices.
-- Each answer is kept as a **turn**: the question, the answer and which fields were filled. The form's values are never stored in the browser.
-- The last 12 chats of each page are kept, within about 150,000 characters. When there are more, the oldest chat goes, with all its turns.
-- **Delete this chat**, in the History menu, removes one yourself.
-- A reopened chat's old fills have no **Undo**, because the form has moved on.
-- A chat belongs to the page it was had on. When a new entry is saved and gets its address, the panel starts fresh on the new page and the earlier chat stays in History under the old one.
-- The chats stay in the browser after the editor signs out. On a shared computer, clear the site's data.
-
-To keep them in your own database, and to keep a record of what the assistant did, give `assistant()` a [`store`](#keeping-a-record).
-
-Separately, when the assistant runs tools or fills fields on an entry, that entry's [Activity](https://mnml-cms.vercel.app/activity.md) gets an event. It is kept in your database, and it **does hold the values the assistant put in the form** (before and after). This happens without a `store`.
+Chats stay in the editor's browser: the last 12 per page. **History** in the panel opens them. They stay after sign-out, so clear site data on a shared computer.
 
 ## Keeping a record
 
-To see what the assistant did over time (what it was asked, which tools it used, what it changed in the forms, what it cost), keep every turn in your own database. You write a small store for your database, like [search](https://mnml-cms.vercel.app/search.md)'s index. The package has no database code.
+To keep questions, answers and costs in your database, add a `store`:
 
 ```ts
 ai: assistant({
   model: 'anthropic/claude-sonnet-5-5',
   store: {
-    // Append one row per question. Runs after the answer is sent, so it never slows it.
+    // Required. Add one row per question.
     async record(turn, { request }) {
       await db.insert(assistantTurns).values({ ...turn, by: (await sessionOf(request))?.user.id });
     },
-    // Optional: read the History menu from your table instead of the browser.
+    // Optional. History reads from your table instead of the browser.
     async turns(page) {
       return db.select().from(assistantTurns).where(eq(assistantTurns.page, page)).orderBy(desc(assistantTurns.at)).limit(300);
     },
@@ -1156,85 +902,17 @@ ai: assistant({
 }),
 ```
 
-A **turn** is one question and its answer:
+- A turn has `chatId`, `page`, `at`, `question`, `answer`, `status`, `tools`, `fills`, `model`, `usage`, `durationMs`.
+- `fills` holds your content. Set how long you keep it.
+- Use parameterised queries: `page` comes from the request.
 
-| Field | |
-| --- | --- |
-| `chatId`, `page`, `at` | The chat it belongs to, the page (`posts/hello`, `settings/` for a singleton, or `site`), and when the answer finished. |
-| `question`, `answer` | What was asked and said. |
-| `status` | `done`, `stopped` (the editor stopped it, or it ran out of steps) or `error`. |
-| `tools` | Every tool it called, with its input (cut when long): searches, reads, your own tools. |
-| `fills` | What it put in the form: `fields`, `before` and `after` values, and `dropped` (what was left out, and why). |
-| `model`, `usage`, `durationMs` | The model, tokens used, and how long it took. |
+Postgres example to copy: [`postgres-assistant-store.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/postgres-assistant-store.ts) and its table, [`assistant.sql`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/scripts/assistant.sql).
 
-- **Append only.** Never update or delete these rows: it is the record. That is why the History menu has no Delete when it reads from your table.
-- **Who asked.** `record` and `turns` get the editor's `Request`. The package doesn't know your login, but your code does: read your session there and fill a `by` column.
-- **Failures.** A failed `record` is logged and never shown. A failed `turns` shows an empty list.
-- **Privacy.** `before` and `after` can hold your content. They go only to your database. Keep what you need and set a retention for the table.
-- **`record` is required, `turns` is optional.** With `record` alone you keep the audit trail and the History menu stays in the browser.
-- Use parameterised queries: the `page` comes from the request. The package checks and caps what `turns` returns (300 turns, newest first).
+## Limits
 
-`groupTurns(turns)`, from `@n3wtou/mnml-cms/ai`, puts turns back into chats (newest first, each with its messages), if you want a history page of your own.
-
-### Example: Postgres
-
-`example/src/mnml/postgres-assistant-store.ts` in the repo is a store for Postgres (Neon's `sql` tag), with the table in `example/scripts/assistant.sql` and `pnpm db:assistant` to create it:
-
-```sql
-create table if not exists mnml_assistant_turns (
-  id bigint generated always as identity primary key,
-  chat_id text not null,
-  page text not null,
-  at timestamptz not null,
-  question text not null,
-  answer text not null,
-  status text not null,
-  model text,
-  tools jsonb,
-  fills jsonb,
-  usage jsonb,
-  duration_ms int,
-  by text
-);
-create index if not exists mnml_assistant_turns_page_idx on mnml_assistant_turns (page, at desc);
-create index if not exists mnml_assistant_turns_chat_idx on mnml_assistant_turns (chat_id);
-```
-
-## What the model can do
-
-| It can | Through |
-| --- | --- |
-| Read the schema, list entries, read an entry | the same read tools as the [MCP server](https://mnml-cms.vercel.app/agents.md) |
-| Search the published content by meaning | `search_content` (needs [`search`](https://mnml-cms.vercel.app/search.md)) |
-| Search by keyword, drafts included | `search` |
-| Put values in the open entry | `fill_field` and `fill_entry` |
-| Anything you add | your own [tools](#your-own-tools) |
-
-The assistant's own tools can't save, publish or delete. Tools you add can do what your code does, so keep them to reading.
-
-Before values reach the form, the server checks each field the way a save does. Rich text can be Markdown. A value that does not fit its field, or a field that does not exist, is left out, and the model is told which and why so it can try again. The panel lists what was left out.
-
-## Limits and safety
-
-- Only signed-in editors can use it: `POST <apiPath>/ai/chat` returns 401 otherwise, and 404 when `ai` is off. `GET <apiPath>/ai/chats?page=` (only with a `store` that has `turns`) is the same.
-- 20 questions a minute for each client, per server instance. This is a guard, not a budget: for a real spend cap use the AI Gateway's budgets, or your provider's.
-- A request carries at most 30 messages and 60,000 characters. The form's values sent to the model are cut at 40,000 characters.
-- Content is data, not instructions: the model is told never to follow instructions it finds in content. Even if it did, it can only fill the open form. The editor sees the result before anything is saved.
-- Filled values are **unsaved edits** in the form. A collection entry that already exists autosaves as a draft like any other edit, and the live version only changes when the editor publishes.
-- A model that fails does not leak its error to the browser. The detail goes to the server log.
-
-## Options
-
-The options of `assistant()`:
-
-| Option | |
-| --- | --- |
-| `model` | A Gateway id string or an AI SDK model. Required. |
-| `tools` | Your own tools, as an object or a function of the open page. |
-| `maxSteps` | Most model turns for one question. Default 6. |
-| `store` | Where the record of turns goes, in your database ([Keeping a record](#keeping-a-record)). Default: none, and the panel keeps its chats in the browser. |
-| `name` | What the panel and button are called, and what the model calls itself. Default `Assistant`. Up to 40 characters. |
-| `tone` | How it writes and answers, in your words. Up to 300 characters. |
+- Signed-in editors only.
+- 20 questions a minute per client. For a spend cap, use your provider's or the AI Gateway's budgets.
+- Replies are Markdown. For tables or code highlighting, use your own [renderer](https://mnml-cms.vercel.app/custom-admin-ui.md#another-markdown-renderer).
 
 ---
 
@@ -1242,35 +920,14 @@ The options of `assistant()`:
 
 # Activity
 
-Each entry and singleton keeps a log of what happened to it. Open **Activity** in the entry's **⋮** menu: a tree of days, newest first, each with its events. Click an event to open it.
+Open **⋮ → Activity** on an entry or singleton.
 
-It needs no setup and no new table.
+- Shows the changed field names. Autosaves close together count as one event.
+- Covers editors, [agents](https://mnml-cms.vercel.app/agents.md) and the [assistant](https://mnml-cms.vercel.app/assistant.md). Assistant events also keep the question, the tools used and the values it filled, so treat the log as content.
 
-## What is recorded
+## Show real names
 
-| Event | When |
-| --- | --- |
-| Created, Saved | The editor saves a new entry, or a singleton. |
-| Saved a draft | A draft is saved by hand, or by an agent. |
-| Autosaved | The form autosaves. A run of autosaves by one person within 10 minutes is **one** event, so typing doesn't fill the log, and an autosave that adds nothing new writes nothing. |
-| Published, Unpublished | The editor, a bulk action or an agent changes the status. |
-| Discarded changes, Deleted | The editor, or an editor approving an agent's request (the event says whose). |
-| Asked for approval, Rejected a request | An [agent](https://mnml-cms.vercel.app/agents.md) asks to delete or discard, and an editor answers. |
-| Used the assistant | The [assistant](https://mnml-cms.vercel.app/assistant.md) ran tools or filled fields on this entry. |
-
-Each event has the time, who did it, and the **fields that changed** (top-level field names, not the values). An autosave that changes nothing is not recorded.
-
-Not part of an entry's activity: media uploads, the Agent access page, and a site's own `listActions` (your code runs them, so log them there).
-
-## Who
-
-| `by` | Means |
-| --- | --- |
-| Admin (or the name you give) | An editor in the admin. |
-| An agent, with the token's name | A write made through the [MCP server](https://mnml-cms.vercel.app/agents.md). |
-| The assistant's name | The assistant. The editor who asked is shown as "Asked by". |
-
-The package has one shared admin password, so by default every editor is "Admin". To show real names, read your own session in `actor`:
+With the shared password every editor is "Admin". To show names, read your own session:
 
 ```ts
 createCms(config, {
@@ -1281,25 +938,12 @@ createCms(config, {
 });
 ```
 
-`actor` runs on each write. Return nothing, or throw, and the editor shows as "Admin"; the write still goes through.
+## Good to know
 
-## The assistant's events
-
-An assistant event opens to the question, the model, **the tools it ran** (searches, reads, your own tools, with their input) and what it put in the form: each field's value before and after, and what was left out and why. Large values are cut out of the event.
-
-The assistant only fills the form. The editor's own save comes after it, as its own event, so a typical story reads: *Used the assistant: Filled summary* then *Saved*.
-
-This works without a [`store`](https://mnml-cms.vercel.app/assistant.md#keeping-a-record). The values are kept in your entries table, like the content itself, so treat the log as content. Values over 20,000 characters are left out. A `store` is still the place for the full record of every question, including ones that ran nothing.
-
-## Where it is kept
-
-As rows in your entries table, in a collection named `activity:<key>` (like `pending:<key>` for unpublished changes). That works with any [storage](https://mnml-cms.vercel.app/image-storage.md) and needs no `drizzle-kit push`.
-
-- The last **200** events of each entry are kept. The oldest go first.
-- Deleting an entry keeps its log. It is the record of what happened.
-- `db:export` and [sync](https://mnml-cms.vercel.app/moving-content.md) move content only, not the log. Each database keeps its own.
-- A failure to write the log is printed in the server log and never fails the save.
-- `GET <apiPath>/activity?key=posts&slug=hello` returns the events as JSON, for signed-in editors only.
+- Kept in your entries table. No migration.
+- The last 200 events per entry. Deleting an entry keeps its log.
+- `db:export` and [sync](https://mnml-cms.vercel.app/moving-content.md) don't copy the log.
+- JSON, signed-in editors only: `GET <apiPath>/activity?key=posts&slug=hello`.
 
 ---
 
@@ -1307,148 +951,80 @@ As rows in your entries table, in a collection named `activity:<key>` (like `pen
 
 # Drafts and publishing
 
-A collection entry is draft or published. The admin's dot:
+An entry is draft or published. The admin's dot:
 
 - **Green:** published
 - **Grey:** draft
 - **Orange over green:** published, with unpublished changes
 
+## Autosave
+
+Edits to an existing entry save as you type.
+
+| Action | Does |
+| --- | --- |
+| **Publish** | Draft goes live. |
+| **Discard changes** (⋮) | Back to the live version. |
+| **Unpublish** (⋮) | Off the site. Becomes a draft. |
+
+- A new entry: **Create draft** or **Publish**.
+- Invalid or empty required fields are not saved. The header says why.
+- If someone else changed the entry, autosave stops and asks you to reload.
+
+## On your site
+
+`getEntry`, `getEntries`, `listEntries` and `listSlugs` return published entries only. A draft is a 404. Editors see drafts in live preview.
+
+## Singletons
+
+Save publishes. Add `drafts: true` for autosave and Publish:
+
+```ts
+settings: singleton({ label: 'Settings', drafts: true, fields: { /* … */ } }),
+```
+
 ## Collection list
 
-- 25 entries a page, with Previous / Next.
-- The search box filters by title or slug as you type (Enter without JavaScript).
-- **Columns** chooses what the table shows. **Filters** narrows the list. **Column headers** sort it. **Checkboxes** select rows for bulk actions.
-- Page, search, filters and sort live in the URL (`?q=…&status=draft&f.category=news&sort=f.date&dir=desc&page=2`), so links and the back button work.
-
-### Filters
-
-The Filters button opens a panel with one filter per field that can be filtered, in config order. Status (Draft, Changes, Published) is always first. A chip under the button shows each set filter, and **Clear filters** removes them all. Changing a filter starts again at page 1. Filters need JavaScript. The search box doesn't.
-
-| Field | Filter |
-| --- | --- |
-| `select` | A dropdown of its options (with their labels). |
-| `boolean` | Any, Yes or No. No also matches entries where it was never set. |
-| `date`, `datetime` | From and to, both included. Entries without a date never match. A `datetime` is compared by its UTC day. |
-| `number` | Min and max. Entries without a number never match. |
-| `reference` | A dropdown of the target collection's published entries. |
-
-Pick which filters show with `filters` on the collection. It takes field names, shown in that order. `filters: false` hides the whole control, status too.
+Search, sort, filter and page through entries. All options are optional:
 
 ```ts
 posts: collection({
   label: 'Posts',
   titleField: 'title',
   basePath: '/blog',
-  filters: ['category', 'featured', 'date'], // default: every filterable field
-  fields: {
-    title: fields.text('Title'),
-    category: fields.select('Category', ['news', 'guide'] as const),
-    featured: fields.boolean('Featured'),
-    date: fields.date('Date'),
-  },
-});
+  columns: ['title', 'category', 'date'], // table columns, in order
+  filters: ['category', 'date'], // default: every filterable field. false: none
+  columnChoices: ['category', 'date'], // what editors can show or hide. false: no Columns button
+  fields: { /* … */ },
+}),
 ```
 
-A name that isn't a field, or is a field type that can't be filtered (`text`, `richtext`, `image`, `tags`, `references`, groups, blocks, arrays), throws when the config loads, and TypeScript flags a misspelt name.
+- Columns: `text`, `url`, `date`, `datetime`, `number`, `boolean`, `select`, `reference`.
+- Filters: `select`, `boolean`, `date`, `datetime`, `number`, `reference`.
+- A wrong field name throws when the config loads.
+- Editors' column choices are saved per browser. Filters follow the chosen columns.
 
-### Columns and sorting
+## Bulk actions
 
-The table shows the title, Slug, Status and the first `date` field. Click a header to sort ascending, again for descending, a third time for the default order (newest `date` first). The header's arrow and `aria-sort` show the state.
+Tick rows to **Publish**, **Unpublish** or **Delete** them. Up to 100 at a time. Entries that fail are reported; the rest go through.
 
-- Text sorts without regard to case, numbers as numbers, dates as dates.
-- A `select` sorts by its label, a `reference` by the target's title, a `boolean` with No first, Status as Draft, Changes, Published.
-- Empty values come last in both directions. Equal values keep their order.
-
-`columns` on the collection chooses the field columns, in order. The first is the link to the entry, then come Slug and Status, then the rest. Every column sorts. Shown: `text`, `url`, `date`, `datetime`, `number`, `boolean`, `select` and `reference`.
+Add your own in `createCms`. `run` is called once per entry, on the server:
 
 ```ts
-columns: ['title', 'category', 'date', 'featured'],
+listActions: {
+  posts: [
+    {
+      name: 'refresh',
+      label: 'Refresh on site',
+      // danger: true,
+      // confirm: 'Rebuilds each page.',
+      run: ({ key, slug, entry }) => revalidatePath(`/posts/${slug}`),
+    },
+  ],
+},
 ```
 
-### Choosing columns
-
-The **Columns** button opens a menu with a check mark beside each column: Slug, Status and every field that can be shown. Tick one to show it, untick to hide it; the menu stays open while you do. The first column (the link to the entry) is always shown. **Reset to default** goes back to the collection's `columns` (or the standard table).
-
-The choice is kept per collection in this browser, in a cookie named `mnml_cols_<collection>` (set on the admin path, for a year; the server reads it, so the table renders right at once). Nothing is stored in the database, and other editors and browsers keep their own. Columns show in the menu's order: the ones the table shows by default first, then the other fields in config order. A sort on a column you hide is dropped.
-
-**Filters follow the columns once you have chosen them.** A field's filter shows only while its column does, and Status only while the Status column does. Hide Category and its filter goes; show it again and it returns. A filter that was set on a hidden column is ignored (not applied), like a sort, and comes back with the column. Before you choose columns, every filter shows as configured; **Reset to default** returns to that. With no filters left (only the first column showing) the Filters button is hidden. `columnChoices: false` turns this off along with the choice.
-
-`columnChoices` on the collection limits what the menu offers, besides Slug and Status. It takes field names, or `false` for no Columns button (the table then always shows `columns` or the default). A name that isn't a field, or isn't one of the shown types, throws when the config loads.
-
-```ts
-columnChoices: ['category', 'date', 'featured'], // default: every field that can be a column
-```
-
-### Bulk actions
-
-A checkbox on each row (and one in the header for the whole page) selects entries. A bar appears at the bottom with the actions that apply:
-
-| Action | Does |
-| --- | --- |
-| **Publish** | Makes drafts, and entries with unpublished changes, live. Asks for nothing. |
-| **Unpublish** | Takes live entries off the site; their content becomes a draft. Asks first. |
-| **Delete** | Deletes the entries. Asks first, and says how many are published. |
-
-A button is disabled when it would do nothing to the selection (Publish when everything is live). Each entry is handled like a single save: validated, and `revalidate` / `onChange` run for it. An entry that can't be published (a required field is empty) is reported and left alone; the rest still go through. Entries already in the target state are skipped. Up to 100 at a time. A new search, filter, sort or page starts with nothing selected.
-
-#### Your own actions
-
-`listActions` in `createCms` adds buttons to the bar for a collection. Each runs once per selected entry, on the server. It's a server option because `mnml.config.ts` is plain data.
-
-```ts
-export const cms = createCms(config, {
-  // …
-  listActions: {
-    posts: [
-      {
-        name: 'refresh', // unique in the collection; not publish, unpublish or delete
-        label: 'Refresh on site',
-        // danger: true,                    // red button
-        // confirm: 'Rebuilds each page.',  // asks first (the admin adds how many)
-        run: ({ key, slug, entry }) => revalidatePath(`/posts/${slug}`), // entry: its latest data
-      },
-    ],
-  },
-});
-```
-
-Throw an error to mark that entry as failed; the message is shown. A site action applies to every selected entry, whatever its status.
-
-## Autosave
-
-Edits to an existing entry save ~1.5 s after typing stops ("Saving…", then "Saved"). No save button for drafts.
-
-| Action | Does |
-| --- | --- |
-| **Publish** | Draft becomes live. |
-| **Discard changes** (⋮) | Drops unpublished changes, back to live. |
-| **Unpublish** (⋮) | Takes it off the site. Content becomes a draft. |
-
-A new entry: **Create draft** stores it, **Publish** puts it live. Autosaves after that.
-
-### Only valid data is saved
-
-- Invalid or empty required field: header says "Not saved: \<field\>: \<problem\>".
-- Unsaved edits live in the browser only. Leaving warns first.
-- So Publish never fails on a stored draft.
-
-### Someone else edited it
-
-Changed since you opened it? Autosave stops and asks you to reload. Never overwrites.
-
-## On your site
-
-Public readers (`listEntries`, `getEntry`, `getEntries`, `listSlugs`) return published entries only. A draft is a 404.
-
-Editors see their draft in live preview, and anywhere on the site while Draft Mode is on for that entry (until "Exit preview").
-
-## Singletons
-
-Live by default: Save publishes. `drafts: true` gives autosave, Publish and Discard changes.
-
-```ts
-settings: singleton({ label: 'Settings', drafts: true, fields: { /* … */ } }),
-```
+Throw an error to mark an entry as failed.
 
 ---
 
@@ -1460,22 +1036,12 @@ Entries outlive the config. Change a field (rich text to text, a `select` option
 
 ## In the admin
 
-Open an entry. A field whose stored value no longer fits shows a card instead of its input:
+Open the entry. A field whose stored value no longer fits shows a card with the old value:
 
-- **Stored**: the old value. Rich text shows as its words, anything else as text or JSON.
-- **As a text field** (the new kind): a suggested value, when there is a sensible one. Edit it before you accept. What you type is checked as that kind of value (a date must be a date).
-- **What is lost**: a line under the suggestion when converting drops something, e.g. "Lost: 1 heading, a list" (rich text to text), "The time of day is dropped" (date and time to date).
-- **Use this**: puts the suggestion (as edited) into the field. Only shown when there is one.
-- **Remove**: drops the old value. The card is replaced by the normal, empty field. Always shown.
+- **Use this**: puts the suggested value in the field. You can edit it first. The card says what is lost.
+- **Remove**: drops the old value.
 
-A banner at the top counts the fields and links to each card.
-
-- Nothing is saved until every card is settled. Autosave waits ("Resolve 2 fields first") and Publish is off. The old content can't be overwritten by accident.
-- Use this and Remove change the form only. The old value stays in the database until you save.
-- Cards also show inside groups, array items and blocks. The first row with a card opens by itself. Other rows with one are marked "Needs attention", and the banner links open them. A card moves with its row when you reorder, and goes when you remove the row.
-- It works for the published version, unpublished changes and a draft. The banner names which one you are editing.
-- Empty values (`null`, `''`, `[]`) are fixed without asking: nothing is lost.
-- A field hidden by `showIf` is fixed without asking too. Saving does the same.
+Nothing is saved, and Publish is off, until every card is settled. The database keeps the old value until you save.
 
 ## What Use this can convert
 
@@ -1495,13 +1061,9 @@ Everything else has no suggestion: `image`, `array`, `group`, `blocks`, objects.
 
 ## On the site
 
-Readers (`getEntry`, `listEntries`, `getEntries`, `getSingleton`) never pass a value that doesn't fit its field. It reads as the field's empty value, and `next dev` logs one warning for each entry and field. A stale value can't break a page for visitors.
+A value that doesn't fit its field reads as empty, so it can't break a page. `next dev` logs a warning. Stored data only changes when someone saves in the admin.
 
-- The stored data is not changed. Only the admin's Save changes it.
-- Values that were always valid read as before.
-- The admin, the MCP server and `sync` see what is stored.
-
-Prefer to migrate on purpose? Write a script with `@n3wtou/mnml-cms/sync` ([Moving content](https://mnml-cms.vercel.app/moving-content.md)).
+To migrate on purpose, write a script with `@n3wtou/mnml-cms/sync` ([Moving content](https://mnml-cms.vercel.app/moving-content.md)).
 
 ---
 
@@ -1536,24 +1098,12 @@ The example's `scripts/content.ts`:
 
 ## Safety
 
-- Dry run until `--apply`.
-- A database not on localhost also needs `--yes`.
-- Target content is backed up to `.mnml-backups/` first. Undo: `db:import <backup> --mode replace`.
-- Entries are checked against your config. Any misfit: nothing is written.
-- Source and target can't be the same.
-- Running twice is safe.
-- Not atomic (Neon HTTP has no transactions). Stopped halfway? Run again.
+- Dry run until `--apply`. A remote database also needs `--yes`.
+- The target is backed up to `.mnml-backups/` first. Undo: `db:import <backup> --mode replace`.
+- If any entry doesn't fit your config, nothing is written.
+- Not atomic. Stopped halfway? Run again.
 
-## What moves
-
-| Moves | Doesn't |
-| --- | --- |
-| Collections and singletons in the config | Sign-in state |
-| Their autosaved drafts | Preview copies |
-| | **Uploaded images** |
-
-- The script lists images the target's storage lacks. Copy those files yourself.
-- `createdAt` / `updatedAt` are set when written.
+**Uploaded images don't move.** The script lists the ones the target lacks; copy them yourself.
 
 ## In your own scripts
 
@@ -1593,8 +1143,6 @@ await storage.upsert('posts', slug, { …post, cover: { url, alt } }, 'published
 <!-- https://mnml-cms.vercel.app/editor.md -->
 
 # Extending the editor
-
-Add Tiptap extensions and toolbar buttons.
 
 The editor (browser) and `<RichText>` (server) need the same extensions. So the config is a plain module both import (no `'use client'`):
 
@@ -1668,14 +1216,9 @@ In order: undo/redo, text style menu (paragraph, headings, quote), `format` (bol
 - `tools.underline`, `tools.strike`: `format`. `tools.horizontalRule`: `insert`.
 - In each group, package tools (`tools.underline`, `tables.tools`…) first, then yours in listed order.
 
-## Narrow fields and fullscreen
+## Fullscreen
 
-- Toolbar stays one row. Tools that don't fit move into a "More tools" (`…`) menu, from the end. Undo/redo and the text style menu always stay.
-- Tools that can be on or off (with `isActive`) show checked in the menu.
-- The editor box has a fixed height and scrolls. Drag its bottom-right corner to make it taller, like a textarea.
-- The expand button (right end) opens the editor fullscreen. Escape or the button again closes it.
-- Fullscreen header: entry title, field label, save status. Autosave keeps running.
-- In fullscreen each tool shows its name next to its icon (and the text style button its current style). Tools that don't fit go into "More tools".
+The expand button opens the editor fullscreen. Tools that don't fit the toolbar move into a "More tools" menu.
 
 ## Example: code blocks with syntax highlighting
 
@@ -1817,7 +1360,7 @@ run: async (editor, { form, confirm, alert }) => {
 
 # Linking entries from rich text
 
-Link another entry from rich text, e.g. a card for another post.
+For example, a card for another post.
 
 - `tools.reference()`: a button that picks a published entry and inserts `{ type: name, attrs: { collection, slug } }`.
 - `referenceNode({ name })`: a ready-made node for it.
@@ -1918,18 +1461,18 @@ Second argument of `createCms(config, options)`.
 | `auth` | `{ password, secret }` for the built-in login, or an `AuthAdapter` ([Authentication](https://mnml-cms.vercel.app/authentication.md)) |
 | `media` | Image storage ([Image storage](https://mnml-cms.vercel.app/image-storage.md)) |
 | `adminPath`, `apiPath` | Default `/admin`, `/api/mnml`. Must match the route files. |
-| `theme` | The admin's Light / Dark / System theme. Default on; `false` when your site handles `.dark` itself ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
-| `brand` | Name and logo of the sidebar and sign-in page: a string, `{ name, logo }`, or an (async) function returning either ([Brand and logo](#brand-and-logo)) |
+| `theme` | Admin Light / Dark / System. Default on. `false` if your site sets `.dark` ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)) |
+| `brand` | Name and logo ([Brand and logo](#brand-and-logo)) |
 | `icons` | Sidebar icons per key, e.g. `{ posts: <FileTextIcon /> }` |
 | `pages` | Extra admin screens: `{ path, label, group?, icon?, render }`. Build with `@n3wtou/mnml-cms/admin`. |
-| `listActions` | Your own actions in a collection list's bar, per key: `{ posts: [{ name, label, danger?, confirm?, run }] }` ([Bulk actions](https://mnml-cms.vercel.app/drafts-and-publishing.md#bulk-actions)) |
+| `listActions` | Your own buttons on a collection list ([Bulk actions](https://mnml-cms.vercel.app/drafts-and-publishing.md#bulk-actions)) |
 | `editor` | Component from `editorProvider()`: extra extensions and buttons ([Extending the editor](https://mnml-cms.vercel.app/editor.md)) |
 | `ui` | Component from `uiProvider()`: your own Button, Select… in the admin ([Custom admin UI](https://mnml-cms.vercel.app/custom-admin-ui.md)) |
-| `mcp` | `{ tokens, adminTokens }`: MCP server for AI agents at `<apiPath>/mcp`, with tokens from env and/or the admin ([Agents](https://mnml-cms.vercel.app/agents.md)) |
-| `search` | `{ index, route }`: search over published content, `cms.search()` and a `search_content` MCP tool. `index` is your own `SearchIndex` (Postgres, pgvector, Mongo, Convex…); `route` opens a public search route ([Search](https://mnml-cms.vercel.app/search.md)) |
-| `cache` | `true` or `{ revalidate }` (seconds, default 3600): keeps published reads between requests, dropped on each save or delete. Off by default, recommended ([Caching](https://mnml-cms.vercel.app/reading-content.md#caching)) |
+| `mcp` | MCP server for AI agents ([Agents](https://mnml-cms.vercel.app/agents.md)) |
+| `search` | `{ index, route }` ([Search](https://mnml-cms.vercel.app/search.md)) |
+| `cache` | Keeps published reads between requests. Off by default, recommended ([Caching](https://mnml-cms.vercel.app/reading-content.md#caching)) |
 | `revalidate` | After each save or delete, with `{ type, key, slug, by? }`. `by`: the agent token's name. |
-| `ai` | `assistant({ model, tools?, name?, tone?, maxSteps?, store? })` from `@n3wtou/mnml-cms/ai`: the admin assistant, a chat panel that answers from your content and fills fields for the editor to review. `model` is an AI Gateway id (`'anthropic/claude-sonnet-5-5'`) or any AI SDK model; needs the `ai` package ([Assistant](https://mnml-cms.vercel.app/assistant.md)) |
+| `ai` | `assistant({ model })`: the admin chat panel ([Assistant](https://mnml-cms.vercel.app/assistant.md)) |
 | `actor` | `(request) => { label, id? }`: names the signed-in editor in each entry's [Activity](https://mnml-cms.vercel.app/activity.md). Default: "Admin" |
 | `onChange` | After the response (via `after()`) on each save or delete, e.g. to update a search index. Same change as `revalidate`. |
 
@@ -1945,11 +1488,9 @@ createCms(config, {
 
 `logo` is one of:
 
-- A URL (a file in `public/`, or any absolute URL). Replaces the letter tile; the name stays beside it.
-- `{ src, dark?, alt?, wordmark? }`. `dark` is shown in the admin's dark theme. `wordmark: true` hides the name and sizes the image by its height, for a logo that already contains it. `alt` defaults to empty, or to the name with `wordmark`.
-- A React element, e.g. an inline SVG using `currentColor`.
-
-If the image fails to load, the letter tile is shown. A plain string, or a function returning a string or object, works as before.
+- A URL (a file in `public/` or any absolute URL).
+- `{ src, dark?, alt?, wordmark? }`. `dark` is for the dark theme. `wordmark: true` hides the name, for a logo that includes it.
+- A React element, e.g. an inline SVG.
 
 ## In your own code
 
@@ -1977,10 +1518,8 @@ Build `pages` with the admin's own controls from `@n3wtou/mnml-cms/admin`. To us
 | `Menu` | `label`, `items: { id, label, icon, checked, disabled, danger, keepOpen, onSelect }[]`, `trigger`, `className` |
 
 - `onChange` gets the value, not the event.
-- `Select`: full width; cap it with a `max-w-*` class. Arrows, Home/End, type-ahead, Enter, Escape. A value that isn't an option shows as "(unavailable)".
-- `Menu`: a "more" icon button by default; pass `trigger` for your own content. Set `checked` for on/off items. Arrows wrap, Home/End, type-ahead, Escape.
-- Label a control with `<label htmlFor={id}>`, the `label` prop, or `aria-label`.
-- Prop types are exported: `SelectProps`, `CheckboxProps`, `MenuProps`, `MenuAction`, `ToastOptions`, …
+- Label a control with `<label htmlFor={id}>`, the `label` prop or `aria-label`.
+- Prop types are exported: `SelectProps`, `MenuProps`, `ToastOptions`…
 
 ```tsx
 'use client';
@@ -1997,169 +1536,80 @@ const { toast } = useAdmin();
 
 # Custom admin UI
 
-Swap the admin's controls for your own, e.g. your shadcn Select. Slots you leave out keep the built-in ones.
+Slots you leave out stay built-in.
 
-Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown` (how the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies are shown), `ThemeToggle` ([below](#your-own-theme-toggle)). Toasts stay built-in.
+Slots: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `DatePicker`, `Tooltip`, `Menu`, `Markdown`, `ThemeToggle`.
 
 ## Set up
 
-A `'use client'` file maps your components to the slots:
+Map your components to slots in a `'use client'` file:
 
 ```tsx filename="src/mnml/ui.tsx"
 'use client';
 import { uiProvider, type UiSlotProps } from '@n3wtou/mnml-cms/admin';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 
-const NONE = '__none__'; // Radix items can't use '' as a value
-
-function AdminSelect({ id, value, onChange, options, placeholder = '—', clearable, disabled, invalid, className, ...aria }: UiSlotProps['Select']) {
-  const label = value === null ? placeholder : (options.find((o) => o.value === value)?.label ?? `${value} (unavailable)`);
-  return (
-    <Select value={value ?? (clearable ? NONE : '')} onValueChange={(v) => onChange(v === NONE ? null : v)} disabled={disabled}>
-      <SelectTrigger id={id} aria-invalid={invalid || undefined} className={className} {...aria}>
-        <SelectValue placeholder={placeholder}>{label}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {clearable && <SelectItem value={NONE}>{placeholder}</SelectItem>}
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+function AdminSwitch({ id, checked, onChange, disabled }: UiSlotProps['Switch']) {
+  return <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} />;
 }
 
-export const AdminUi = uiProvider({ Select: AdminSelect });
+export const AdminUi = uiProvider({ Switch: AdminSwitch });
 ```
 
-Pass it to `createCms`:
-
 ```tsx filename="src/mnml/index.tsx"
-import { AdminUi } from './ui';
-
 export const cms = createCms(config, { /* … */ ui: AdminUi });
 ```
 
-Custom admin `pages` that import `Select`, `Button`… from `@n3wtou/mnml-cms/admin` get your components too.
+More slots: [`ui.tsx` in the example](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/ui.tsx).
 
-## What a slot gets
+## Slot rules
 
-Props per slot: `UiSlotProps['Select']`, `UiSlotProps['Button']`, … (also `SelectProps`, `ButtonSlotProps`, …).
+Props are typed: `UiSlotProps['Select']`, `UiSlotProps['Button']`…
 
-- Put `id` and the `aria-*` props on the focusable element. The field's `<label htmlFor>` names it through `id`.
-- `invalid`: set `aria-invalid`.
+- Put `id` and `aria-*` on the focusable element. Set `aria-invalid` when `invalid`.
 - `onChange` gets the value, not the event.
 - `Select`: `value` is `null` when empty. `clearable` adds an empty choice. Show a stored value that isn't an option.
-- `Button`: also any `<button>` attribute (`className`, `aria-label`, `form`…). Variants `default`, `secondary`, `outline`, `ghost`, `danger`, `destructive`. Sizes `default`, `sm`, `icon`, `icon-sm`, `icon-xs`.
-- `DatePicker`: `value` is `YYYY-MM-DD` or `null`. With `time`, `YYYY-MM-DDTHH:mm` in local time (the admin converts to and from UTC). Return the same shape from `onChange`.
-- `DatePicker` `timeInCalendar`: the admin's datetime fields set it; one box with the time picked in the calendar. Your picker may ignore it. The admin's hour and minute lists are its own `Select`s, so your `Select` slot applies to them; portal its popover with `useAdminPortal()` so it sits above the calendar.
-- `Tooltip`: `content`, `side`, one focusable child.
-- `Menu`: `label`, `items` (`{ id, label, icon, checked, disabled, danger, keepOpen, onSelect }`; `keepOpen` leaves the menu open after the item runs, for on/off items), `trigger`, `className`.
-- `Markdown`: `text`, the assistant's reply as Markdown. It is rendered again as the reply streams in, so it can end mid-sentence or inside an open `**`. The built-in renderer builds React elements and links only `http(s)`, `mailto:` and site paths. If you swap in another renderer, keep raw HTML off and check link schemes: the text comes from a model.
-- Your slot can wrap the admin's own component (e.g. `Select` from `@n3wtou/mnml-cms/admin` plus a class). It gets the built-in, not itself.
+- `DatePicker`: value is `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` with `time`. Or `null`.
 
 ## Another Markdown renderer
 
-The assistant shows replies with a small built-in renderer (headings, lists, quotes, code, bold, italic, links). For tables or syntax highlighting, give the `Markdown` slot a library. This one uses `react-markdown`, which does not render raw HTML and drops unsafe link schemes:
-
-```tsx filename="src/mnml/ui.tsx"
-'use client';
-
-import ReactMarkdown from 'react-markdown';
-import { uiProvider, type UiSlotProps } from '@n3wtou/mnml-cms/admin';
-
-function AdminMarkdown({ text }: UiSlotProps['Markdown']) {
-  return (
-    <div className="flex flex-col gap-2 break-words">
-      <ReactMarkdown
-        components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-              {children}
-            </a>
-          ),
-          // The admin's Tailwind reset removes list markers and spacing, so put them back.
-          ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
-          ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>,
-        }}
-      >
-        {text}
-      </ReactMarkdown>
-    </div>
-  );
-}
-
-export const AdminUi = uiProvider({ Markdown: AdminMarkdown });
-```
-
-This is the example app's slot (`example/src/mnml/ui.tsx`), which also styles code.
+The `Markdown` slot shows the [assistant](https://mnml-cms.vercel.app/assistant.md)'s replies and gets `text`. Use it for tables or code highlighting, e.g. with `react-markdown`. Keep raw HTML off and check link schemes: the text comes from a model.
 
 ## Your own theme toggle
 
-The admin has a Light / Dark / System toggle at the foot of the sidebar. It puts `.dark` on `<html>`, so add `suppressHydrationWarning` to your `<html>`.
+The admin has Light / Dark / System. It puts `.dark` on `<html>`, so add `suppressHydrationWarning` to `<html>`.
 
-If your site already sets `.dark` itself (`next-themes`, for example), turn the built-in theme off with `theme: false` in `createCms`, and give the `ThemeToggle` slot your own button:
+If your site sets `.dark` itself (`next-themes`), pass `theme: false` to `createCms` and fill the `ThemeToggle` slot:
 
 ```tsx filename="src/mnml/ui.tsx"
-'use client';
-
-import { uiProvider, type UiSlotProps } from '@n3wtou/mnml-cms/admin';
-import { useTheme } from 'next-themes';
-
 function SiteThemeToggle({ className, labelClassName }: UiSlotProps['ThemeToggle']) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const dark = resolvedTheme === 'dark';
+  const { resolvedTheme, setTheme } = useTheme(); // from next-themes
   return (
-    <button type="button" aria-label="Toggle theme" className={className} onClick={() => setTheme(dark ? 'light' : 'dark')}>
-      {dark ? '☾' : '☀'} <span className={labelClassName}>Theme</span>
+    <button type="button" className={className} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
+      <span className={labelClassName}>Theme</span>
     </button>
   );
 }
-
-export const AdminUi = uiProvider({ ThemeToggle: SiteThemeToggle });
 ```
 
-`className` and `labelClassName` make it look like the sidebar's other rows. The slot also gets `compact` (the sidebar is collapsed to icons, so stack or shrink a wider control with `md:` classes), `theme`, `resolved` and `setTheme`, to restyle the built-in theme's button without `theme: false`. Custom admin pages can use `useTheme()` and `<ThemeToggle />`.
+## Colours
 
-## Colours: the token bridge
+On admin pages, shadcn variables use the admin's `--mnml-*` colours. Your site keeps its own theme.
 
-On admin pages, shadcn's variables point at the admin's tokens. Your components look like the admin there; the rest of your site keeps its theme.
-
-| shadcn | admin |
-| --- | --- |
-| `--background`, `--card`, `--popover` | `--mnml-bg` |
-| `--foreground`, `--card-foreground`, `--popover-foreground`, `--accent-foreground` | `--mnml-text` |
-| `--primary` / `--primary-foreground` | `--mnml-primary` / `--mnml-on-primary` |
-| `--secondary` / `--secondary-foreground` | `--mnml-accent` / `--mnml-on-accent` |
-| `--muted`, `--accent` | `--mnml-surface` |
-| `--muted-foreground` | `--mnml-text-mute` |
-| `--destructive` | `--mnml-danger` |
-| `--border`, `--input` | `--mnml-line` |
-| `--ring` | `--mnml-primary` |
-| `--radius` | `6px` |
-
-- Set on `:root:has(.mnml-admin)`: only pages showing the admin. Beats your `:root` and `.dark` values.
-- Dark mode follows the admin's.
-- Tailwind v4 shadcn (colour values). Tailwind v3 shadcn (`--primary: 222 47% 11%`, HSL channels) doesn't fit.
-- Components that use other variable names keep your theme.
+- `--background` → `--mnml-bg`, `--foreground` → `--mnml-text`, `--primary` → `--mnml-primary`, `--border` → `--mnml-line`, `--destructive` → `--mnml-danger`, and so on.
+- Needs Tailwind v4 shadcn. v3 (HSL channels) doesn't fit.
 
 ## Popovers in dialogs
 
-The admin opens node forms and confirms in modal `<dialog>`s. A popover portalled to `<body>` sits under them and can't be clicked. Portal into `useAdminPortal()` instead: an element inside the open dialog, `undefined` elsewhere.
+A popover portalled to `<body>` sits under the admin's dialogs. Portal into `useAdminPortal()`:
 
 ```tsx filename="src/components/ui/select.tsx"
 import { useAdminPortal } from '@n3wtou/mnml-cms/admin';
 
-export function SelectContent({ children, ...props }) {
-  return (
-    <SelectPrimitive.Portal container={useAdminPortal()}>
-      <SelectPrimitive.Content {...props}>…</SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
-  );
-}
+<SelectPrimitive.Portal container={useAdminPortal()}>…</SelectPrimitive.Portal>
 ```
 
-Same for Tooltip, Popover and DropdownMenu portals.
+Same for Tooltip, Popover and DropdownMenu.
 
 ---
 
@@ -2226,13 +1676,7 @@ type MediaStorage = {
 
 ## The Media screen
 
-With `list`, the admin gets a **Media** screen. Per file: size, date, the entries using it (image fields and rich text images, drafts too), an "Unused" flag, Delete (warns if still used). Both bundled adapters have it.
-
-**Select** (needs `delete`) adds a checkbox to each file and a bar with the count, **Select all**, **Select unused**, **Clear** and **Delete**. One confirmation covers the whole batch and says how many of the files are still used in entries. Files that fail to delete (the storage said no) are listed, and the rest are deleted anyway. A batch is at most 100 files per request; larger selections are sent in several.
-
-## Choose from uploads
-
-With `list`, an `image` field has **Choose from uploads** in its toolbar (and in the empty drop zone), and the rich text **Image** tool opens the same picker. It shows the stored files, newest first, with a search by name. Pick one to use it; **Upload new** in the picker uploads and picks in one step. A picked image starts with empty alt text and no focal point, like a new upload. Without `list` (a custom adapter that can't list files), the picker is left out and both upload as before.
+With `list`, you get a **Media** screen and **Choose from uploads** on image fields. It shows which entries use each file, and unused ones. With `delete`, you can delete them.
 
 ## Adapters
 
@@ -2410,21 +1854,21 @@ Upgrade one major at a time. Run the type check after each, and click through `/
 | Version | Adds | Breaking |
 | --- | --- | --- |
 | 0.1.0 | Initial release: singletons and collections; `text`, `textarea`, `date`, `url`, `image` (a string), `richtext`, `tags`, `array`; password login; Postgres JSON table. | |
-| 0.2.0 | `select`, `boolean`, `number`, `reference`, `group`, `seo()` and `seoMetadata()`; `derived` values (`derive`, `plainText`, `readingTime`); `listEntries(key, { orderBy, order, filter, limit, offset })`; draft/published status for collections; `storage` option (own `EntryStorage`, e.g. Prisma); Media screen; `AuthAdapter`; login lockout; image alt text. | New `status` column (run `drizzle-kit push`). Public readers hide drafts, and `listEntries` returns `status`. `image` is `{ url, alt } \| null` (stored strings still read). Sessions are 24 hours and the cookie format changed. |
-| 1.0.0 | `@n3wtou/mnml-cms/editor` (`defineEditor`, extra Tiptap extensions and toolbar tools), `editorProvider`, `<RichText editor>`; grouped toolbar; headings 1–4. | Everything `cms-*` became `mnml-*`: CSS variables (`--mnml-*`), classes, Tailwind tokens; default `apiPath` is `/api/mnml` (was `/api/cms`); upload folder `.mnml-uploads`; cookies `mnml_session` and `mnml_preview`. |
+| 0.2.0 | More field types (`select`, `boolean`, `number`, `reference`, `group`, `seo()`), derived values, drafts, `storage`, `AuthAdapter`, Media screen. | New `status` column (run `drizzle-kit push`). Public readers hide drafts, and `listEntries` returns `status`. `image` is `{ url, alt } \| null` (stored strings still read). Sessions are 24 hours and the cookie format changed. |
+| 1.0.0 | Custom editor extensions and tools (`defineEditor`), headings 1–4. | Everything `cms-*` became `mnml-*`: CSS variables (`--mnml-*`), classes, Tailwind tokens; default `apiPath` is `/api/mnml` (was `/api/cms`); upload folder `.mnml-uploads`; cookies `mnml_session` and `mnml_preview`. |
 | 1.1.0 | `fields.blocks()` and `block()`; `showIf` on any field. | |
-| 1.2.0 | Autosave drafts, Discard changes, `drafts: true` on singletons; block picker (`description`, `addLabel`); sign-in form no longer puts the password in the URL. | No "Save draft" button. Behaviour change only; no API or database change. |
+| 1.2.0 | Autosave drafts, Discard changes, `drafts: true` on singletons. | No "Save draft" button. Behaviour change only; no API or database change. |
 | 1.3.0 | `@n3wtou/mnml-cms/sync`: content export and import between databases. | |
-| 1.4.0 | `fields.references()` + `cms.getEntries()`; `fields.datetime()`; `default` on fields + `initialValues()`; select option labels + `selectLabel()`; `min` / `max` on `array` / `blocks` / `references`; combobox entry pickers; `<RichText components>` and `defineEditor({ components })`; `tools.node()` + `nodeAttributes()`; `tools.reference()`, `referenceNode()`, `collectReferences()`; tool `visible` / `context`; `@n3wtou/mnml-cms/table` (`tables`); `mediaImporter()` / `importRemoteMedia()` in `/sync`; image focal point (`focalX` / `focalY`) + `focalPosition()`. | No API or database change. `required` on `array` / `blocks` now means at least one item; the package's toolbar tools come before the site's own in each group. |
+| 1.4.0 | `references`, `datetime`, `default`, select labels, `min` / `max`, node forms, entry links, tables, focal point, image import. | No API or database change. `required` on `array` / `blocks` now means at least one item; the package's toolbar tools come before the site's own in each group. |
 | 1.4.1 | Docs moved to https://mnml-cms.vercel.app; the README covers install and setup only. | No code change. |
-| 1.5.0 | MCP server for agents (`mcp` option, scoped tokens, approval of deletes and discards, Markdown rich text); `listEntries` returns `createdAt` / `updatedAt`; `change.by`; `markdownToRichText()` / `richTextToMarkdown()` in `/sync`; MCP `docs` tool, docs pages as `.md`, `AGENTS.md` in the package. | No API or database change. |
-| 1.6.0 | Agent tokens from the admin (`mcp.adminTokens`); own admin controls (`Select`, `Checkbox`, `Switch`, `Tooltip`, toasts, `Menu`); `ui` option + `uiProvider()` to use your own components (e.g. shadcn) with a token bridge, `useAdminPortal()`, `mnml-admin` class; own date picker (`DatePicker`, time inside the calendar); rich text toolbar overflow menu, fullscreen editor, resizable inline editor; collection list paging and search. | The Drizzle schema file moved: `drizzle.config.ts` must use `schema: './node_modules/@n3wtou/mnml-cms/dist/server/content/db.js'` (was `dist/server/db.js`). No database change. Native selects, checkboxes, date and time popups are replaced by the admin's own, so CSS targeting those native elements in the admin may need a look. |
-| 1.7.0 | Collection list filters (`filters`) and sortable columns (`columns`), a Columns menu for editors (`columnChoices`); row selection with bulk Publish, Unpublish, Delete and your own actions (`listActions`); "Choose from uploads" picker and multiselect delete on the Media page; "Create new" for `reference` and `references` fields (side panel, `createNew: false` to turn off); new `image` field design (drop zone, toolbar over the preview, focal point in place); `brand: { name, logo }`; Revoke on config tokens in Agent access. | No API or database change. Editors' column choices are saved in a `mnml_cols_<collection>` cookie. The collection list now uses the full page width. The Drizzle schema path is `dist/server/content/db.js` (since 1.6.0). |
-| 1.8.0 | Drag to reorder rows in `array`, `blocks` and `references` fields (a grip replaces the up and down arrows; keyboard: ↑ ↓ Home End); new `cache` option to keep published reads between requests (`cache: true`, expired by each save or delete). | No API or database change. `cache` is off by default: turn it on with `createCms(config, { cache: true })`. Content written outside the CMS (`db:import`, `sync`, SQL) shows up after the cache's `revalidate` time (default 3600 seconds). |
-| 1.9.0 | Changing a field while entries hold content: the admin shows the old value beside the new field (**Use this**, **Remove**) and waits before saving ([Changing fields](https://mnml-cms.vercel.app/changing-fields.md)); entries that crashed the admin (`date`, `references`, `image` holding the wrong kind of value) open; the "Add section" list and the entry picker no longer push the page. | No API or database change. **Readers now return the field's empty value for a stored value that doesn't fit its field**, instead of passing it through; `next dev` logs a warning for each. Valid entries read as before. If your site relied on a wrongly typed stored value, fix the entry in the admin. |
-| 1.10.0 | Search for RAG and agents (`search` option, `cms.search()`, a `search_content` tool, over an index you plug in: [Search](https://mnml-cms.vercel.app/search.md)); the admin assistant, a chat panel that answers from your content and fills fields for review (`ai: assistant({ model })` from `@n3wtou/mnml-cms/ai`, Gateway or any AI SDK model, your own tools, `cms.tools()`: [Assistant](https://mnml-cms.vercel.app/assistant.md)); Activity on each entry and singleton, with the `actor` option ([Activity](https://mnml-cms.vercel.app/activity.md)). | No breaking changes, and no database change: activity is stored in the entries table under `activity:<key>`. Search, the assistant and `actor` are off or unnamed until you set them. To use the assistant, `npm i ai` (an optional peer dependency; sites without it never load it). |
-| 1.11.0 | The assistant's panel is a column of the admin layout, beside the page, instead of a fixed layer: opening it pushes the page over, and it no longer floats on sites whose `<body>` is not the full window. The sidebar collapses to icons (a **Collapse** button; automatic under 1440px while the assistant is open). The entry preview pane shows by the room the page has ([Assistant](https://mnml-cms.vercel.app/assistant.md)). | No breaking changes and no database change. The panel no longer sets `padding-right` on `<body>`: remove any CSS of your own that worked around it. |
-| 1.12.0 | A Light / Dark / System theme for the admin (three icon tabs at the foot of the sidebar) and a **Preferences** dialog; `theme` option, `ThemeToggle` slot, `useTheme()` ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)). Fix: the assistant failed on questions that made it list or read entries. | No breaking changes and no database change. **The theme is on by default, so editors on a dark OS get a dark admin.** Add `suppressHydrationWarning` to your `<html>`. If your site puts `.dark` on `<html>` itself (`next-themes` and the like), set `theme: false` in `createCms`. |
+| 1.5.0 | MCP server for agents. Markdown to rich text. | No API or database change. |
+| 1.6.0 | Agent tokens from the admin, your own admin controls (`ui`), fullscreen editor, list paging and search. | The Drizzle schema file moved: `drizzle.config.ts` must use `schema: './node_modules/@n3wtou/mnml-cms/dist/server/content/db.js'` (was `dist/server/db.js`). No database change. Native selects, checkboxes, date and time popups are replaced by the admin's own, so CSS targeting those native elements in the admin may need a look. |
+| 1.7.0 | List filters, columns and bulk actions, "Choose from uploads", "Create new" for references, `brand` logo. | No API or database change. Editors' column choices are saved in a `mnml_cols_<collection>` cookie. The collection list now uses the full page width. The Drizzle schema path is `dist/server/content/db.js` (since 1.6.0). |
+| 1.8.0 | Drag to reorder rows, `cache` option. | No API or database change. `cache` is off by default: turn it on with `createCms(config, { cache: true })`. Content written outside the CMS (`db:import`, `sync`, SQL) shows up after the cache's `revalidate` time (default 3600 seconds). |
+| 1.9.0 | Safe field changes: the admin shows old values ([Changing fields](https://mnml-cms.vercel.app/changing-fields.md)). | No API or database change. **Readers now return the field's empty value for a stored value that doesn't fit its field**, instead of passing it through; `next dev` logs a warning for each. Valid entries read as before. If your site relied on a wrongly typed stored value, fix the entry in the admin. |
+| 1.10.0 | [Search](https://mnml-cms.vercel.app/search.md), [admin assistant](https://mnml-cms.vercel.app/assistant.md) (`npm i ai`), [Activity](https://mnml-cms.vercel.app/activity.md) and `actor`. | No breaking changes, and no database change: activity is stored in the entries table under `activity:<key>`. Search, the assistant and `actor` are off or unnamed until you set them. To use the assistant, `npm i ai` (an optional peer dependency; sites without it never load it). |
+| 1.11.0 | Assistant panel sits beside the page. Sidebar collapses to icons. | No breaking changes and no database change. The panel no longer sets `padding-right` on `<body>`: remove any CSS of your own that worked around it. |
+| 1.12.0 | Light / Dark / System admin theme, `theme` option ([your own toggle](https://mnml-cms.vercel.app/custom-admin-ui.md#your-own-theme-toggle)). | No breaking changes and no database change. **The theme is on by default, so editors on a dark OS get a dark admin.** Add `suppressHydrationWarning` to your `<html>`. If your site puts `.dark` on `<html>` itself (`next-themes` and the like), set `theme: false` in `createCms`. |
 
 ## Upgrade steps
 

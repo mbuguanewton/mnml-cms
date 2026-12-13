@@ -1,12 +1,13 @@
 ---
 title: "Blocks"
 description: "Pages made of different kinds of sections with fields.blocks() and block()."
+summary: "Build pages from different kinds of sections."
 url: https://mnml-cms.vercel.app/fields/blocks
 ---
 
 # Blocks
 
-`blocks`: a page of different kinds of sections, each kind with its own fields.
+Each kind of section has its own fields.
 
 ```ts
 sections: fields.blocks('Sections', {
