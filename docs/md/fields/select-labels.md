@@ -1,6 +1,7 @@
 ---
 title: "Select labels"
 description: "Show labels in the admin for select values, and read them with selectLabel()."
+summary: "Show friendly names for `select` values."
 url: https://mnml-cms.vercel.app/fields/select-labels
 ---
 

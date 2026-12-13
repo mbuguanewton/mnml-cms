@@ -1,5 +1,5 @@
 // Builds what agents read from the docs (docs/content), so the docs stay the only source:
-//   docs/md/<page>.md                       every page as Markdown (title, description, url in its frontmatter), served at <url>.md
+//   docs/md/<page>.md                       every page as Markdown (title, description, summary, url in its frontmatter), served at <url>.md
 //   docs/public/llms.txt, llms-full.txt     the index and every page in one file
 //   packages/cms/src/server/mcp/docs-index.ts   the index behind the MCP `docs` tool, which links to the .md pages
 // `--check` writes nothing and fails if any of them is out of date (CI runs it before the build).
@@ -28,6 +28,8 @@ function readPages() {
     const fm = /^---\n([\s\S]*?)\n---\n/.exec(src);
     const description = fm && /^description:\s*(.*)$/m.exec(fm[1]);
     if (!description) throw new Error(`docs/content/${path}.mdx has no description in its frontmatter.`);
+    const summary = /^summary:\s*(.*)$/m.exec(fm[1]);
+    if (!summary) throw new Error(`docs/content/${path}.mdx has no summary in its frontmatter.`);
     const body = (fm ? src.slice(fm[0].length) : src).trim();
     const title = /^# (.+)$/m.exec(body)?.[1] ?? navTitle;
     const headings = [];
@@ -37,7 +39,7 @@ function readPages() {
       else if (!fence && /^#{2,3} /.test(line)) headings.push(line.replace(/^#+ /, ''));
     }
     const slug = path === 'index' ? '' : path.replace(/\/index$/, '');
-    pages.push({ path, title, url: slug ? `${SITE}/${slug}` : SITE, description: JSON.parse(description[1]), body, headings });
+    pages.push({ path, title, url: slug ? `${SITE}/${slug}` : SITE, description: JSON.parse(description[1]), summary: JSON.parse(summary[1]), body, headings });
   };
   for (const { key, title } of readMeta('.')) {
     if (existsSync(join(CONTENT, key, '_meta.ts'))) for (const sub of readMeta(key)) add(`${key}/${sub.key}`, sub.title);
@@ -60,7 +62,7 @@ function build() {
   for (const p of pages) {
     files.set(
       `docs/md/${mdPath(p.path)}`,
-      `---\ntitle: ${JSON.stringify(p.title)}\ndescription: ${JSON.stringify(p.description)}\nurl: ${p.url}\n---\n\n${toMarkdownLinks(p.body)}\n`,
+      `---\ntitle: ${JSON.stringify(p.title)}\ndescription: ${JSON.stringify(p.description)}\nsummary: ${JSON.stringify(p.summary)}\nurl: ${p.url}\n---\n\n${toMarkdownLinks(p.body)}\n`,
     );
   }
 

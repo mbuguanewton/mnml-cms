@@ -1,12 +1,13 @@
 ---
 title: "Linking entries from rich text"
 description: "Link to other entries from rich text with the reference tool and referenceNode."
+summary: "Let editors link other entries inside rich text."
 url: https://mnml-cms.vercel.app/editor/linking-entries
 ---
 
 # Linking entries from rich text
 
-Link another entry from rich text, e.g. a card for another post.
+For example, a card for another post.
 
 - `tools.reference()`: a button that picks a published entry and inserts `{ type: name, attrs: { collection, slug } }`.
 - `referenceNode({ name })`: a ready-made node for it.

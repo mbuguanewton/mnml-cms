@@ -1,6 +1,7 @@
 ---
 title: "Tables"
 description: "Tables in rich text with @n3wtou/mnml-cms/table."
+summary: "Add tables to rich text."
 url: https://mnml-cms.vercel.app/editor/tables
 ---
 

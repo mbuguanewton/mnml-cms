@@ -1,6 +1,7 @@
 ---
 title: "Moving content between databases"
 description: "Export and import content between databases, rehost images and convert Markdown, with @n3wtou/mnml-cms/sync."
+summary: "Copy content between databases and bring in Markdown and images."
 url: https://mnml-cms.vercel.app/moving-content
 ---
 
@@ -33,24 +34,12 @@ The example's `scripts/content.ts`:
 
 ## Safety
 
-- Dry run until `--apply`.
-- A database not on localhost also needs `--yes`.
-- Target content is backed up to `.mnml-backups/` first. Undo: `db:import <backup> --mode replace`.
-- Entries are checked against your config. Any misfit: nothing is written.
-- Source and target can't be the same.
-- Running twice is safe.
-- Not atomic (Neon HTTP has no transactions). Stopped halfway? Run again.
+- Dry run until `--apply`. A remote database also needs `--yes`.
+- The target is backed up to `.mnml-backups/` first. Undo: `db:import <backup> --mode replace`.
+- If any entry doesn't fit your config, nothing is written.
+- Not atomic. Stopped halfway? Run again.
 
-## What moves
-
-| Moves | Doesn't |
-| --- | --- |
-| Collections and singletons in the config | Sign-in state |
-| Their autosaved drafts | Preview copies |
-| | **Uploaded images** |
-
-- The script lists images the target's storage lacks. Copy those files yourself.
-- `createdAt` / `updatedAt` are set when written.
+**Uploaded images don't move.** The script lists the ones the target lacks; copy them yourself.
 
 ## In your own scripts
 

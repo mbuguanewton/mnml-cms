@@ -1,6 +1,7 @@
 ---
 title: "Other ORMs"
 description: "Store entries without Drizzle by writing your own EntryStorage (Prisma, Kysely, SQL)."
+summary: "Use Prisma or any other database library instead of Drizzle."
 url: https://mnml-cms.vercel.app/other-orms
 ---
 

@@ -36,18 +36,15 @@ export const docsIndex: DocsPage[] = [
     "description": "Let AI agents (Claude Code, Cursor, Zed) manage content through the built-in MCP server, with scoped tokens, drafts and editor approval.",
     "headings": [
       "Set up",
-      "Tokens",
-      "Tokens from the admin",
-      "Scopes",
-      "Tools",
-      "Rich text",
-      "Drafts",
-      "Approval",
       "Connect an agent",
       "Claude Code",
       "Zed",
       "Cursor",
-      "Claude connectors",
+      "Tokens",
+      "Tokens from the admin",
+      "Scopes",
+      "Writing content",
+      "Approval",
       "Security"
     ]
   },
@@ -93,7 +90,7 @@ export const docsIndex: DocsPage[] = [
     "markdown": "https://mnml-cms.vercel.app/fields/dates-and-times.md",
     "description": "The date and datetime fields: storage, time zones, sorting and the admin date picker.",
     "headings": [
-      "In the admin"
+      "`datetime`"
     ]
   },
   {
@@ -159,15 +156,13 @@ export const docsIndex: DocsPage[] = [
     "markdown": "https://mnml-cms.vercel.app/search.md",
     "description": "Search published content for RAG and agents: cms.search(), your own SearchIndex (Postgres full-text, pgvector, Mongo, Convex, Algolia), the search_content MCP tool, a public route and reindexing.",
     "headings": [
+      "Set up",
       "The index",
-      "Example: Postgres full-text",
-      "Example: search by meaning (pgvector)",
-      "Other databases",
+      "Examples to copy",
       "Reindex",
       "What gets indexed",
-      "For agents",
       "Public route",
-      "Options"
+      "For agents"
     ]
   },
   {
@@ -177,16 +172,13 @@ export const docsIndex: DocsPage[] = [
     "description": "The admin assistant: a chat panel that knows the open page, answers questions from your content and fills fields for the editor to review. Set up with one line through the Vercel AI Gateway or any AI SDK model, with your own tools.",
     "headings": [
       "Turn it on",
-      "Choosing a model",
-      "Name and tone",
+      "Model",
+      "Options",
       "Your own tools",
-      "The CMS's tools in your own code",
-      "Earlier chats",
+      "CMS tools in your own code",
+      "Chat history",
       "Keeping a record",
-      "Example: Postgres",
-      "What the model can do",
-      "Limits and safety",
-      "Options"
+      "Limits"
     ]
   },
   {
@@ -195,10 +187,8 @@ export const docsIndex: DocsPage[] = [
     "markdown": "https://mnml-cms.vercel.app/activity.md",
     "description": "Activity: a log on each entry and singleton of who saved, published or deleted it and when, with the assistant's tools and fills. Kept in your entries table, no setup.",
     "headings": [
-      "What is recorded",
-      "Who",
-      "The assistant's events",
-      "Where it is kept"
+      "Show real names",
+      "Good to know"
     ]
   },
   {
@@ -207,16 +197,11 @@ export const docsIndex: DocsPage[] = [
     "markdown": "https://mnml-cms.vercel.app/drafts-and-publishing.md",
     "description": "Drafts, autosave, Publish, Discard changes and Unpublish, and what the site shows for each.",
     "headings": [
-      "Collection list",
-      "Filters",
-      "Columns and sorting",
-      "Choosing columns",
-      "Bulk actions",
       "Autosave",
-      "Only valid data is saved",
-      "Someone else edited it",
       "On your site",
-      "Singletons"
+      "Singletons",
+      "Collection list",
+      "Bulk actions"
     ]
   },
   {
@@ -239,7 +224,6 @@ export const docsIndex: DocsPage[] = [
       "Choosing the databases",
       "Modes",
       "Safety",
-      "What moves",
       "In your own scripts",
       "Markdown content",
       "Rehosting images"
@@ -254,7 +238,7 @@ export const docsIndex: DocsPage[] = [
       "Ready-made tools",
       "Your own tools",
       "Toolbar groups",
-      "Narrow fields and fullscreen",
+      "Fullscreen",
       "Example: code blocks with syntax highlighting"
     ]
   },
@@ -319,10 +303,10 @@ export const docsIndex: DocsPage[] = [
     "description": "Use your own components (shadcn and others) in the admin with the ui option, uiProvider and the token bridge.",
     "headings": [
       "Set up",
-      "What a slot gets",
+      "Slot rules",
       "Another Markdown renderer",
       "Your own theme toggle",
-      "Colours: the token bridge",
+      "Colours",
       "Popovers in dialogs"
     ]
   },
@@ -343,7 +327,6 @@ export const docsIndex: DocsPage[] = [
     "description": "Where uploaded images are stored: local disk in development, Vercel Blob, or your own storage.",
     "headings": [
       "The Media screen",
-      "Choose from uploads",
       "Adapters"
     ]
   },

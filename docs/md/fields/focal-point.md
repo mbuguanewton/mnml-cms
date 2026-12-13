@@ -1,6 +1,7 @@
 ---
 title: "Focal point"
 description: "Keep the important part of an image in frame when it's cropped (focalX, focalY, focalPosition)."
+summary: "Keep the important part of an image in view when it is cropped."
 url: https://mnml-cms.vercel.app/fields/focal-point
 ---
 
@@ -10,8 +11,7 @@ The part of an image to keep in frame when cropped.
 
 ## In the admin
 
-- **Focal point** (crosshair button in the toolbar over the image) shows the whole image over the preview. Click the spot, or arrow keys (5%; 1% with Shift).
-- **Reset** removes it. **X** (or Escape) closes focal mode. A new upload clears it.
+Press the crosshair button on the image, then click the spot to keep (or use arrow keys). **Reset** removes it.
 
 ## Stored value
 
