@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies, draftMode } from 'next/headers';
 import type { ActivityActor, AutosaveInput, AutosaveResult, EntryInput, PreviewResult, ReferenceSchemaResult, SaveResult } from '../../api.js';
-import { initialValues, plainDef, previewPath, referenceTargets } from '../../schema/define.js';
+import { initialValues, plainDef, previewPath, referenceTargets, withDefaults } from '../../schema/define.js';
 import {
   checkPassword,
   clearFailures,
@@ -418,13 +418,20 @@ export function createHandlers(ctx: Context) {
     /** The form of a collection a reference field can create entries in (its "Create new" panel). */
     async 'reference/schema'(request) {
       if (!(await isAdmin(ctx))) return unauthorized();
-      const { collection } = (await request.json().catch(() => ({}))) as { collection?: unknown };
+      const { collection, slug } = (await request.json().catch(() => ({}))) as { collection?: unknown; slug?: unknown };
       const def = typeof collection === 'string' && Object.hasOwn(ctx.config, collection) ? ctx.config[collection] : undefined;
       if (def?.kind !== 'collection') return json({ ok: false, message: 'Unknown collection.', errors: {} } satisfies ReferenceSchemaResult, 404);
+      // With a `slug` the panel edits that entry: its unpublished changes if it has any, else what is stored.
+      let initial = initialValues(def.fields);
+      if (typeof slug === 'string') {
+        const data = (await store.getPending(collection as string, slug)) ?? (await store.getRow(collection as string, slug))?.data;
+        if (!data) return json({ ok: false, message: 'Unknown entry.', errors: {} } satisfies ReferenceSchemaResult, 404);
+        initial = withDefaults(def.fields, data);
+      }
       return json({
         ok: true,
         schema: plainDef(def),
-        initial: initialValues(def.fields),
+        initial,
         refOptions: await loadRefOptions(ctx, referenceTargets(def.fields)),
       } satisfies ReferenceSchemaResult);
     },

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { EyeIcon, FileXIcon, HistoryIcon, Undo2Icon } from 'lucide-react';
-import { isVisible, slugify, type Collection, type Fields, type Singleton } from '../../schema/define.js';
+import { slugify, type Collection, type Fields, type Singleton } from '../../schema/define.js';
 import type { AutosaveResult, EntryInput, EntryStatus, SaveAction, SaveResult } from '../../api.js';
 import { ActionMenu, MenuItem } from '../shell/action-menu.js';
 import { Button } from '../ui/button.js';
@@ -12,6 +12,7 @@ import { Tooltip } from '../ui/tooltip.js';
 import { useAdmin } from '../shell/context.js';
 import { FieldRenderer, RefOptionsProvider, RowErrorsContext, type RefOptions } from './fields.js';
 import { remapRowErrors } from './sortable.js';
+import { ALL, FieldTabs, GENERAL, useFieldTabs } from './field-tabs.js';
 import { MismatchBanner, MismatchContext } from './mismatch-panel.js';
 import { fieldLabelAt, setIn, type Mismatch } from '../../schema/fit.js';
 import { EntryContext } from './entry-context.js';
@@ -105,30 +106,7 @@ export function EntryForm({
     setUnsettled((u) => Object.fromEntries(Object.entries(remapRowErrors(u, prefix, map)).map(([path, m]) => [path, { ...m, path }])));
   };
 
-  // Like Sanity's field groups: an "All fields" tab, plus one tab per `group` field that shows only
-  // that group. Fields outside any group are under "General". No tab bar without a group.
-  const groupKeys = Object.entries(fields)
-    .filter(([, f]) => f.type === 'group' && isVisible(f, data))
-    .map(([k]) => k);
-  const hasLoose = Object.values(fields).some((f) => f.type !== 'group' && isVisible(f, data));
-  const tabs =
-    groupKeys.length === 0
-      ? []
-      : [
-          { id: ALL, label: 'All fields' },
-          ...(hasLoose ? [{ id: GENERAL, label: 'General' }] : []),
-          ...groupKeys.map((k) => ({ id: k, label: fields[k].label })),
-        ];
-  const [pickedTab, setTab] = useState(ALL);
-  // The picked tab can vanish when its group is hidden by a showIf.
-  const tab = tabs.some((t) => t.id === pickedTab) ? pickedTab : ALL;
-  // The tab an error lives in, so a hidden one can be flagged and opened.
-  const tabOf = (errorPath: string) => {
-    const top = errorPath.split('.')[0];
-    return groupKeys.includes(top) ? top : GENERAL;
-  };
-  const errorTabs = new Set(Object.keys(errors).map(tabOf));
-  const inTab = (key: string) => tab === ALL || (fields[key].type === 'group' ? tab === key : tab === GENERAL);
+  const { tabs, tab, setTab, tabOf, errorTabs, inTab } = useFieldTabs(fields, data, errors);
 
   const set = (key: string, value: unknown) => {
     setData((d) => ({ ...d, [key]: value }));
@@ -410,57 +388,40 @@ export function EntryForm({
                 <div className={showPreview ? 'w-[min(36rem,45%)] shrink-0' : 'w-full'}>
                   <div className={`${bodyClass} flex flex-col gap-6`}>
                     {tabs.length > 0 && (
-                      <div className="sticky top-14 z-10 -mx-6 border-b border-mnml-line bg-mnml-bg/90 px-6 py-3 backdrop-blur">
-                        <div
-                          role="tablist"
-                          aria-label="Field groups"
-                          className="flex gap-1 overflow-x-auto"
-                          onKeyDown={(e) => {
-                            const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                            if (!step) return;
-                            e.preventDefault();
-                            const next = tabs[(tabs.findIndex((t) => t.id === tab) + step + tabs.length) % tabs.length];
-                            setTab(next.id);
-                            e.currentTarget.querySelector<HTMLElement>(`[data-tab="${CSS.escape(next.id)}"]`)?.focus();
-                          }}
-                        >
-                          {tabs.map((t) => (
-                            <button
-                              key={t.id}
-                              type="button"
-                              role="tab"
-                              data-tab={t.id}
-                              aria-selected={tab === t.id}
-                              tabIndex={tab === t.id ? 0 : -1}
-                              onClick={() => setTab(t.id)}
-                              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-mnml-primary/40 ${
-                                tab === t.id ? 'bg-mnml-primary text-mnml-on-primary' : 'mnml-state text-mnml-text-soft'
-                              }`}
-                            >
-                              {t.label}
-                              {errorTabs.has(t.id) && (
-                                <span role="img" aria-label="Has errors" className="size-1.5 rounded-full bg-mnml-danger ring-2 ring-mnml-bg/60" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <FieldTabs
+                        tabs={tabs}
+                        tab={tab}
+                        setTab={setTab}
+                        errorTabs={errorTabs}
+                        className="sticky top-14 z-10 -mx-6 border-b border-mnml-line bg-mnml-bg/90 px-6 py-3 backdrop-blur"
+                      />
                     )}
-                    {Object.entries(fields)
-                      .filter(([k]) => inTab(k))
-                      .map(([k, f]) => (
-                        <div key={`${k}:${filled[k] ?? 0}`} className="contents">
-                          <FieldRenderer field={f} value={data[k]} onChange={(v) => set(k, v)} path={k} errors={errors} siblings={data} />
-                          {def.kind === 'collection' && k === def.titleField && slugField}
-                          {derived
-                            .filter((d) => d.after === k)
+                    {/* A container, not the screen, decides: the live preview narrows the form on a wide screen. */}
+                    <div className="@container">
+                      <div className="grid grid-cols-1 gap-6 @md:grid-cols-2">
+                        {Object.entries(fields)
+                          .filter(([k]) => inTab(k))
+                          .map(([k, f]) => (
+                            <div key={`${k}:${filled[k] ?? 0}`} className={`flex min-w-0 flex-col gap-6 ${f.width === 'half' ? '' : '@md:col-span-2'}`}>
+                              <FieldRenderer field={f} value={data[k]} onChange={(v) => set(k, v)} path={k} errors={errors} siblings={data} />
+                              {def.kind === 'collection' && k === def.titleField && slugField}
+                              {derived
+                                .filter((d) => d.after === k)
+                                .map((d) => (
+                                  <DerivedRow key={d.key} label={d.label} value={d.value} />
+                                ))}
+                            </div>
+                          ))}
+                        {(tab === ALL || tab === GENERAL) &&
+                          derived
+                            .filter((d) => !d.after || !(d.after in fields))
                             .map((d) => (
-                              <DerivedRow key={d.key} label={d.label} value={d.value} />
+                              <div key={d.key} className="@md:col-span-2">
+                                <DerivedRow label={d.label} value={d.value} />
+                              </div>
                             ))}
-                        </div>
-                      ))}
-                    {(tab === ALL || tab === GENERAL) &&
-                      derived.filter((d) => !d.after || !(d.after in fields)).map((d) => <DerivedRow key={d.key} label={d.label} value={d.value} />)}
+                      </div>
+                    </div>
                   </div>
                 </div>
                 {showPreview && (
@@ -482,10 +443,8 @@ export function EntryForm({
   );
 }
 
-const ALL = '$all';
 // How long to wait after the last edit before autosaving.
 const AUTOSAVE_MS = 1500;
-const GENERAL = '$general';
 
 /** A computed value, in the same place and shape as a field but not editable. */
 function DerivedRow({ label, value }: { label: string; value: string }) {

@@ -18,7 +18,7 @@ import {
 import { fromLocalInput, toLocalInput } from '../../schema/datetime.js';
 import { displayText } from '../../schema/text.js';
 import { EntryCombobox } from './entry-combobox.js';
-import { CreateReference, type CreatedRef } from './reference-panel.js';
+import { CreateReference, EditReference, type CreatedRef } from './reference-panel.js';
 import { followOpen, reorder } from './sortable.js';
 import { DragHandle, useSortable } from './use-sortable.js';
 import { MismatchCard, MismatchContext } from './mismatch-panel.js';
@@ -195,14 +195,16 @@ function ReferenceInput({
 }) {
   const [created, setCreated] = useState<CreatedRef[]>([]);
   const offered = use(RefOptionsContext)[collection] ?? [];
-  const options = [...offered, ...created.filter((c) => !offered.some((o) => o.slug === c.slug))];
+  const options = [...offered.filter((o) => !created.some((c) => c.slug === o.slug)), ...created];
   // Keep a current value that is no longer offered (e.g. since unpublished) visible instead of silently dropping it.
   const label = value ? (options.find((o) => o.slug === value)?.label ?? `${value} (unavailable)`) : null;
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
         <div className="flex items-center gap-2 rounded-[6px] border border-mnml-line bg-mnml-bg px-3 py-1.5">
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <EditReference collection={collection} slug={value!} onSaved={(ref) => setCreated((prev) => [...prev.filter((c) => c.slug !== ref.slug), ref])}>
+            {label}
+          </EditReference>
           <Button type="button" variant="ghost" size="icon-xs" aria-label={`Clear ${label}`} onClick={() => onChange(null)}>
             <XIcon />
           </Button>
@@ -521,8 +523,9 @@ function ReferencesInput({
 }) {
   const [created, setCreated] = useState<CreatedRef[]>([]);
   const offered = use(RefOptionsContext)[field.collection] ?? [];
-  const options = [...offered, ...created.filter((c) => !offered.some((o) => o.slug === c.slug))];
+  const options = [...offered.filter((o) => !created.some((c) => c.slug === o.slug)), ...created];
   const label = (slug: string) => options.find((o) => o.slug === slug)?.label;
+  const saved = (ref: CreatedRef) => setCreated((prev) => [...prev.filter((c) => c.slug !== ref.slug), ref]);
   const { move, remove } = useListEditing(value, onChange);
   const sortable = useSortable({ count: value.length, onMove: move, labelOf: (i) => label(value[i]) ?? value[i] });
   const remaining = options.filter((o) => !value.includes(o.slug));
@@ -537,10 +540,10 @@ function ReferencesInput({
               return (
                 <li key={slug} style={row.style} data-mnml-row={row['data-mnml-row']} className={`flex items-center gap-2 py-1.5 pr-3 pl-1.5 ${row.className}`}>
                   <DragHandle label={label(slug) ?? slug} {...sortable.handleProps(i)} />
-                  <span className="min-w-0 flex-1 truncate">
+                  <EditReference collection={field.collection} slug={slug} onSaved={saved}>
                     {/* Keep an entry that is no longer offered (e.g. since unpublished) visible instead of silently dropping it. */}
                     {label(slug) ?? `${slug} (unavailable)`}
-                  </span>
+                  </EditReference>
                   <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${label(slug) ?? slug}`} onClick={() => remove(i)}>
                     <XIcon />
                   </Button>
