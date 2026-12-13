@@ -33,6 +33,7 @@ Upgrade one major at a time. Run the type check after each, and click through `/
 | 1.10.0 | [Search](/search), [admin assistant](/assistant) (`npm i ai`), [Activity](/activity) and `actor`. | No breaking changes, and no database change: activity is stored in the entries table under `activity:<key>`. Search, the assistant and `actor` are off or unnamed until you set them. To use the assistant, `npm i ai` (an optional peer dependency; sites without it never load it). |
 | 1.11.0 | Assistant panel sits beside the page. Sidebar collapses to icons. | No breaking changes and no database change. The panel no longer sets `padding-right` on `<body>`: remove any CSS of your own that worked around it. |
 | 1.12.0 | Light / Dark / System admin theme, `theme` option ([your own toggle](/custom-admin-ui#your-own-theme-toggle)). | No breaking changes and no database change. **The theme is on by default, so editors on a dark OS get a dark admin.** Add `suppressHydrationWarning` to your `<html>`. If your site puts `.dark` on `<html>` itself (`next-themes` and the like), set `theme: false` in `createCms`. |
+| 1.13.0 | Click a picked entry in a reference field to edit it in the side panel, which now has the same group tabs as the entry form. `width: 'half'` on a field puts two neighbouring fields side by side when the form is wide enough ([Field types](/fields)). | No breaking changes and no database change. The panel locks the page's scroll while it is open. |
 
 ## Upgrade steps
 
