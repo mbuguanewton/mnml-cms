@@ -16,6 +16,9 @@ export type FillNote = {
   before?: Record<string, unknown>;
 };
 
+/** A draft the assistant saved (`write`): the panel links to it. `slug` is empty for a singleton. */
+export type SavedNote = { key: string; slug: string; created: boolean };
+
 export type ChatMessage = {
   id: number;
   role: 'user' | 'assistant';
@@ -23,6 +26,7 @@ export type ChatMessage = {
   /** What the assistant is doing while it works, e.g. "Searching the content…". */
   status?: string;
   fills: FillNote[];
+  saved?: SavedNote[];
   error?: string;
 };
 
@@ -201,6 +205,8 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
             patch(replyId, (m) => ({ ...m, text: m.text + e.text, status: undefined }));
           } else if (e.type === 'status') patch(replyId, (m) => ({ ...m, status: e.text }));
           else if (e.type === 'error') fail(e.message);
+          else if (e.type === 'saved')
+            patch(replyId, (m) => ({ ...m, status: undefined, saved: [...(m.saved ?? []), { key: e.key, slug: e.slug, created: e.created }] }));
           else if (e.type === 'fill') {
             const form = target.current;
             if (!form) return;

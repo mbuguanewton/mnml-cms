@@ -9,7 +9,7 @@ export type AssistantEngine = {
   readonly name?: string;
   /** Where the record of turns goes, when the site keeps it in its own database. */
   readonly store?: AssistantStore;
-  /** Answers one question. Yields what the panel shows. It never writes content. */
+  /** Answers one question. Yields what the panel shows. Only with `write` does it save anything, and only drafts. */
   run(call: AssistantCall): AsyncIterable<AssistantEvent>;
 };
 
@@ -56,6 +56,12 @@ export type AssistantOptions = {
   name?: string;
   /** How it writes and answers, in your words: 'Friendly and concise, plain words.' Up to 300 characters. */
   tone?: string;
+  /**
+   * Let the assistant create entries and change other entries, as drafts: `create_entry` and `update_entry`, the same
+   * tools the MCP server has. Nothing goes live: publishing, unpublishing and deleting stay with editors. The entry
+   * the editor has open is still changed with `fill_entry`. Default false.
+   */
+  write?: boolean;
   /** Most model turns for one question (each tool call is another turn). Default 6. */
   maxSteps?: number;
   /**

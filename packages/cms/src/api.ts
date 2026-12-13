@@ -48,6 +48,8 @@ export type AssistantEvent =
   | { type: 'text'; text: string }
   | { type: 'status'; text: string }
   | { type: 'fill'; values: Record<string, unknown>; dropped: Record<string, string> }
+  /** The assistant saved a draft (`write` is on): the panel links to it. `slug` is empty for a singleton. */
+  | { type: 'saved'; key: string; slug: string; created: boolean }
   | { type: 'error'; message: string };
 
 /** What the assistant did to the form in one answer. `before` and `after` are only in what the server records. */

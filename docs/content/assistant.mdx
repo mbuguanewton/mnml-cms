@@ -9,7 +9,7 @@ Off by default. Opens from the button at the bottom right.
 
 - Editors ask about the content: "Which posts mention refunds?"
 - Editors ask it to write: "Suggest a better title". The text goes into the form as an unsaved edit. They keep it, change it or press **Undo**.
-- It cannot save, publish or delete.
+- It cannot save, publish or delete, unless you turn on [`write`](#let-it-save-drafts). Even then it only saves drafts.
 
 ## Turn it on
 
@@ -48,8 +48,22 @@ ai: assistant({ model: google('gemini-2.5-flash') }),
 | `name` | Name of the panel and button. Default `Assistant`. Up to 40 characters. |
 | `tone` | How it writes, in your words: "Formal, British spelling". Up to 300 characters. |
 | `tools` | Your own tools. |
+| `write` | Let it create entries and change other entries, as drafts. Default `false`. |
 | `maxSteps` | Most model turns for one question. Default 6. |
 | `store` | Keeps every question in your database. |
+
+## Let it save drafts
+
+```ts
+ai: assistant({ model: 'anthropic/claude-sonnet-5-5', write: true }),
+```
+
+- Adds `create_entry` and `update_entry`, the same tools as the [MCP server](/agents).
+- Drafts only. A published entry stays live: the edit waits as pending changes, and **Discard changes** removes it.
+- It never publishes, unpublishes or deletes. Editors do that.
+- The entry the editor has open still uses `fill_entry`: unsaved edits in the form.
+- A link to each saved draft shows in the chat. Saves show in the entry's [Activity](/activity).
+- Content can contain text that tries to give it orders. Keep `write` off for sites where editors read untrusted content.
 
 ## Your own tools
 
@@ -73,7 +87,7 @@ ai: assistant({
 
 - Tools run on your server and can do anything your code does. Keep them to reading.
 - For tools on some pages only, pass a function: `({ page }) => (page.key === 'posts' ? { productPrice } : {})`.
-- Don't reuse a built-in name: `get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `fill_field`, `fill_entry`.
+- Don't reuse a built-in name: `get_schema`, `list_entries`, `get_entry`, `search`, `search_content`, `create_entry`, `update_entry`, `fill_field`, `fill_entry`.
 - Using `cms` inside a tool? Write the `execute` return type.
 
 ## CMS tools in your own code
