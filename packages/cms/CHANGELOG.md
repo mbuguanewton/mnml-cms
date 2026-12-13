@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0
+
+### Minor Changes
+
+- b848c72: Click a picked entry in a reference field to edit it in the side panel, the same one "Create new" opens.
+- b848c72: New `width: 'half'` field option: two neighbouring `half` fields sit side by side in the editor and in the reference side panel. They stack on narrow forms. Layout only, stored data is unchanged.
+
 ## 1.12.0
 
 ### Minor Changes
