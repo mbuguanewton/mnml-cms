@@ -210,7 +210,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
         <AdminNav brand={brand.name} logo={brand.logo} groups={navGroups()} signOutEverywhere={!ctx.authAdapter} assistant={!!ctx.ai} />
         <div className="flex min-w-0 flex-1 flex-col">{content}</div>
         {/* A column of the layout: opening it pushes the page over. */}
-        {ctx.ai && <Assistant name={ctx.ai.name} history={ctx.ai.store?.turns ? 'server' : 'browser'} />}
+        {ctx.ai && <Assistant name={ctx.ai.name} history={ctx.ai.store?.recent ? 'server' : 'browser'} />}
       </div>,
       true,
     );
