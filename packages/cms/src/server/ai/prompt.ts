@@ -29,7 +29,11 @@ export function systemPrompt(ctx: Context, input: AssistantInput, o: { name?: st
     ...(o.tone ? [`- Tone, for your replies and for what you write into fields: ${o.tone}`] : []),
     '',
   ];
-  if (!def || !key) return [...lines, 'The editor is on a screen that is not an entry (the dashboard or a list), so there is nothing to fill in.'].join('\n');
+  if (!def || !key)
+    return [
+      ...lines,
+      `No entry is attached to this question, so there is nothing to fill in. You can still answer from the content${o.write ? ' and create entries' : ''}.`,
+    ].join('\n');
   lines.push(
     def.kind === 'singleton'
       ? `The editor has the singleton "${key}" (${def.label}) open.`

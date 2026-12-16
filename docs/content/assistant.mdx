@@ -104,7 +104,11 @@ const result = streamText({ model, tools: cms.tools(), prompt: 'Which posts talk
 
 ## Chat history
 
-Chats stay in the editor's browser: the last 12 per page. **History** in the panel opens them. They stay after sign-out, so clear site data on a shared computer.
+One chat follows the editor through the admin. Moving to another page keeps it, and opening the panel (or reloading) carries on in the latest chat.
+
+- The open entry is an attachment: a chip above the box (`Post title ✕`). With it attached the assistant sees the form and can fill it. Click it to detach: the assistant then answers from the whole site, and can create entries if `write` is on. Opening another entry attaches that one.
+- **New chat** starts an empty one. **History** lists earlier chats from every page.
+- Chats stay in the editor's browser: the last 30. They stay after sign-out, so clear site data on a shared computer.
 
 ## Keeping a record
 
@@ -118,9 +122,10 @@ ai: assistant({
     async record(turn, { request }) {
       await db.insert(assistantTurns).values({ ...turn, by: (await sessionOf(request))?.user.id });
     },
-    // Optional. History reads from your table instead of the browser.
-    async turns(page) {
-      return db.select().from(assistantTurns).where(eq(assistantTurns.page, page)).orderBy(desc(assistantTurns.at)).limit(300);
+    // Optional. The panel reads the editor's chats from your table instead of the browser.
+    async recent({ request }) {
+      const user = (await sessionOf(request))?.user.id;
+      return db.select().from(assistantTurns).where(eq(assistantTurns.by, user)).orderBy(desc(assistantTurns.at)).limit(300);
     },
   },
 }),
@@ -128,7 +133,8 @@ ai: assistant({
 
 - A turn has `chatId`, `page`, `at`, `question`, `answer`, `status`, `tools`, `fills`, `model`, `usage`, `durationMs`.
 - `fills` holds your content. Set how long you keep it.
-- Use parameterised queries: `page` comes from the request.
+- `recent` runs for the signed-in editor: filter by your own session, so one editor never loads another's chats. Use parameterised queries.
+- Older sites with `turns(page)`: the panel no longer calls it. Add `recent` to keep chats in your database; until then it uses the browser.
 
 Postgres example to copy: [`postgres-assistant-store.ts`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/src/mnml/postgres-assistant-store.ts) and its table, [`assistant.sql`](https://github.com/mbuguanewton/mnml-cms/blob/main/example/scripts/assistant.sql).
 

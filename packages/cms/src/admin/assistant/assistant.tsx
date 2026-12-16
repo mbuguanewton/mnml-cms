@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUpIcon, HistoryIcon, PlusIcon, SparklesIcon, SquareIcon, Trash2Icon, Undo2Icon, XIcon } from 'lucide-react';
+import { ArrowUpIcon, HistoryIcon, PaperclipIcon, PlusIcon, SparklesIcon, SquareIcon, Trash2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { Button } from '../ui/button.js';
 import { buttonVariants } from '../ui/button-variants.js';
 import { Menu } from '../ui/menu.js';
@@ -16,7 +16,8 @@ const SITE_STARTERS = ['What does the site say about…?', 'Which entries are ab
 
 /**
  * The FAB and the chat panel on the right. Mounted by the admin only when `ai` is set. Open or closed comes from the
- * URL; moving to another page keeps it open with a fresh chat there (the earlier one is in History).
+ * URL. It is one conversation for the whole admin: moving to another page keeps it, and the open entry is an optional
+ * attachment to the questions.
  */
 export function Assistant({ name = 'Assistant', history = 'browser' }: { name?: string; history?: HistorySource }) {
   const a = useAssistant();
@@ -25,27 +26,34 @@ export function Assistant({ name = 'Assistant', history = 'browser' }: { name?: 
   useEffect(() => {
     if (isWanted() && !inUrl) writeOpen(true);
   }, [inUrl]);
-  // Keyed by the page: another page is another conversation (and its own earlier chats).
-  return a ? <Panel key={a.page?.id ?? 'site'} a={a} pageId={a.page?.id ?? 'site'} name={name} history={history} open={open} setOpen={writeOpen} /> : null;
+  return a ? <Panel a={a} name={name} history={history} open={open} setOpen={writeOpen} /> : null;
 }
 
 type PanelProps = {
   a: NonNullable<ReturnType<typeof useAssistant>>;
-  pageId: string;
   name: string;
   history: HistorySource;
   open: boolean;
   setOpen: (open: boolean) => void;
 };
 
-function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
+function Panel({ a, name, history, open, setOpen }: PanelProps) {
   const { apiPath } = useAdmin();
   const panelId = useId();
   const fab = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
-  const chat = useAssistantChat(apiPath, a.target, pageId, history);
+  const chat = useAssistantChat(apiPath, a.target, history);
   const [draft, setDraft] = useState('');
+  // The open entry goes along with a question while it is attached. Opening another entry attaches that one.
+  const [attached, setAttached] = useState(true);
+  const pageId = a.page?.id ?? null;
+  const [seen, setSeen] = useState(pageId);
+  if (seen !== pageId) {
+    setSeen(pageId);
+    setAttached(true);
+  }
+  const attach = !!a.page && attached;
 
   // Focus the box on open, and give focus back to the FAB on close.
   const wasOpen = useRef(false);
@@ -61,12 +69,12 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat.messages]);
 
-  const starters = a.page?.label ? ENTRY_STARTERS : SITE_STARTERS;
+  const starters = attach ? ENTRY_STARTERS : SITE_STARTERS;
 
   const submit = (text = draft) => {
     if (!text.trim() || chat.busy) return;
     setDraft('');
-    void chat.send(text);
+    void chat.send(text, attach);
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -103,12 +111,11 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
           <SparklesIcon aria-hidden className="size-4 text-mnml-text-mute" />
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-medium">{name}</h2>
-            <p className="truncate text-xs text-mnml-text-mute">{a.page?.label ? `Looking at ${a.page?.label}` : 'Looking at the whole site'}</p>
+            <p className="truncate text-xs text-mnml-text-mute">{attach ? `Looking at ${a.page?.label}` : 'Looking at the whole site'}</p>
           </div>
-          {/* The earlier chats of this page only. */}
           {chat.chats.length > 0 && (
             <Menu
-              label="Earlier chats on this page"
+              label="Earlier chats"
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
               trigger={
                 <>
@@ -134,9 +141,11 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
             <div className="flex flex-col gap-3 text-mnml-text-soft">
               <p>
                 Ask about your content, or ask me to write it.{' '}
-                {a.page?.label
+                {attach
                   ? 'What I write goes into the form as an unsaved edit, so you can review it. Nothing is published.'
-                  : 'Open an entry to have me fill it in.'}
+                  : a.page
+                    ? 'The open entry is not attached, so I answer from the whole site.'
+                    : 'Open an entry to have me fill it in.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 {starters.map((s) => (
@@ -164,6 +173,23 @@ function Panel({ a, pageId, name, history, open, setOpen }: PanelProps) {
           }}
         >
           <div className="flex flex-col rounded-[22px] border border-mnml-line bg-mnml-bg transition-colors focus-within:border-mnml-primary">
+            {a.page && (
+              <div className="flex px-3 pt-3">
+                <button
+                  type="button"
+                  aria-pressed={attach}
+                  aria-label={attach ? `Detach ${a.page.label}` : `Attach ${a.page.label}`}
+                  onClick={() => setAttached(!attach)}
+                  className={`mnml-state flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-mnml-primary [&_svg]:size-3.5 ${
+                    attach ? 'border-mnml-line bg-mnml-surface text-mnml-text' : 'border-dashed border-mnml-line text-mnml-text-mute'
+                  }`}
+                >
+                  <PaperclipIcon aria-hidden />
+                  <span className="truncate">{a.page.label}</span>
+                  {attach && <XIcon aria-hidden className="shrink-0" />}
+                </button>
+              </div>
+            )}
             <textarea
               ref={input}
               value={draft}
@@ -232,7 +258,7 @@ function Message({ m, busy, onUndo }: { m: ChatMessage; busy: boolean; onUndo: (
       ))}
       {m.fills.map((f) => (
         <div key={f.id} className="flex flex-col gap-1 rounded-[6px] border border-mnml-line px-3 py-2 text-xs">
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${f.keys.length === 0 ? 'hidden' : ''}`}>
             <p className="min-w-0 flex-1">
               {f.undone ? 'Put back' : 'Filled'}: <span className="font-medium">{f.keys.join(', ')}</span>
               {!f.undone && f.before && <span className="text-mnml-text-mute"> (unsaved in the form)</span>}

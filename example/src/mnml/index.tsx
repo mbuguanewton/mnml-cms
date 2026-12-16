@@ -57,7 +57,7 @@ export const cms = createCms(config, {
         // What the assistant did, in Postgres (postgres-assistant-store.ts). MNML_ASSISTANT_HISTORY=server also reads the
         // History menu from the table; by default the panel keeps its chat list in the browser.
         store: process.env.DATABASE_URL
-          ? postgresAssistantStore(process.env.DATABASE_URL, { turns: process.env.MNML_ASSISTANT_HISTORY === 'server' })
+          ? postgresAssistantStore(process.env.DATABASE_URL, { recent: process.env.MNML_ASSISTANT_HISTORY === 'server' })
           : undefined,
         tools: {
           site_counts: tool({
