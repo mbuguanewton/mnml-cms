@@ -31,9 +31,15 @@ export type AssistantStore = {
   /** Append one row for the turn. Never update or delete: this is the audit record. */
   record(turn: AssistantTurn, o: { request: Request }): void | Promise<void>;
   /**
-   * Optional. Every recorded turn of a page (`posts/hello`, `settings/`, or `site`), in any order, up to a few
-   * hundred. With it, the History menu reads from your database (shared between editors and devices, and without
-   * "Delete") instead of the browser. Use a parameterised query: `page` comes from the request.
+   * Optional. The signed-in editor's recent turns, from any page, in any order, up to a few hundred: with it, the
+   * History menu and the chat the panel opens on come from your database (shared between devices, and without
+   * "Delete") instead of the browser. Filter by your own session (`request`): turns belong to the editor who asked.
+   * Use a parameterised query.
+   */
+  recent?(o: { request: Request }): Promise<AssistantTurn[]>;
+  /**
+   * Optional, and no longer used by the panel (use `recent`). Every recorded turn of a page (`posts/hello`,
+   * `settings/`, or `site`), in any order, up to a few hundred. Still answered at `ai/chats?page=`.
    */
   turns?(page: string, o: { request: Request }): Promise<AssistantTurn[]>;
 };

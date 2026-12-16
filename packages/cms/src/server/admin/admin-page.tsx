@@ -65,7 +65,7 @@ import { resolveBrand } from './brand.js';
 import { AdminHeader } from '../../admin/shell/header.js';
 import { LoginForm } from '../../admin/shell/login-form.js';
 import { AdminNav, type NavGroup } from '../../admin/shell/nav.js';
-import { THEME_SCRIPT } from '../../admin/shell/theme-script.js';
+import { ThemeScript } from '../../admin/shell/theme-script-tag.js';
 import { bodyClass, cardClass } from '../../admin/ui/styles.js';
 import { isAdmin } from '../auth/auth.js';
 import { loadRefOptions } from '../content/ref-options.js';
@@ -115,7 +115,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
     const Editor = options.editor;
     const Ui = options.ui;
     // Before the content, so it runs before anything is painted.
-    const themeScript = options.theme !== false && <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
+    const themeScript = options.theme !== false && <ThemeScript />;
     const withEditor = (children: React.ReactNode) => (Editor ? <Editor>{children}</Editor> : children);
     // The site's UI slots wrap everything, so the confirm and form dialogs use them too.
     // The assistant (`ai`) is for signed-in editors, so not on the login page.
@@ -210,7 +210,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
         <AdminNav brand={brand.name} logo={brand.logo} groups={navGroups()} signOutEverywhere={!ctx.authAdapter} assistant={!!ctx.ai} />
         <div className="flex min-w-0 flex-1 flex-col">{content}</div>
         {/* A column of the layout: opening it pushes the page over. */}
-        {ctx.ai && <Assistant name={ctx.ai.name} history={ctx.ai.store?.turns ? 'server' : 'browser'} />}
+        {ctx.ai && <Assistant name={ctx.ai.name} history={ctx.ai.store?.recent ? 'server' : 'browser'} />}
       </div>,
       true,
     );

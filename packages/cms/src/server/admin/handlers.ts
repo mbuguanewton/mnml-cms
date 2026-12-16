@@ -32,7 +32,7 @@ import { MAX_CHARS, MAX_MESSAGES } from '../ai/limits.js';
 
 // One route handler for everything the admin does: mount it at <apiPath>/[...route].
 //   POST: login · logout · logout-all · save · autosave · discard · bulk · delete · preview · preview/exit · references · reference/schema · ai/chat (assistant, only with `ai`) · upload · media/list · media/delete · request · tokens/create · tokens/revoke · mcp
-//   GET:  media/<key> (uploaded images, public) · preview/open (admins only) · search (public, only with `search: { route: true }`) · activity (admins only) · ai/chats (admins only, only with an assistant `store` that has `turns`)
+//   GET:  media/<key> (uploaded images, public) · preview/open (admins only) · search (public, only with `search: { route: true }`) · activity (admins only) · ai/chats (admins only, only with an assistant `store` that has `recent`, or `turns` with `?page=`)
 
 const MEDIA_KEY = /^[\w.\-/]+$/;
 /** The most files one `media/delete` call takes. */
@@ -216,11 +216,13 @@ export function createHandlers(ctx: Context) {
     return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
 
-  // The earlier chats of a page, from the site's store (`turns`): admins only, and a lighter limit than a question.
+  // The editor's recent chats, from the site's store (`recent`; `turns` for one page, as before): admins only, and a lighter limit than a question.
   const chatsLimit = createLimiter({ max: 60, windowMs: 60_000 });
   async function aiChats(request: Request) {
     const store = ctx.ai?.store;
-    if (!store?.turns) return json({ error: 'Not found' }, 404);
+    const page = new URL(request.url).searchParams.get('page');
+    // `turns` is the older, per-page list: still answered when asked for a page.
+    if (!store || typeof Reflect.get(store, page === null ? 'recent' : 'turns') !== 'function') return json({ error: 'Not found' }, 404);
     if (!(await isAdmin(ctx))) return unauthorized();
     const wait = chatsLimit(clientIp(request));
     if (wait > 0)
@@ -228,11 +230,10 @@ export function createHandlers(ctx: Context) {
         { ok: false, message: `Too many requests. Try again in ${wait} seconds.` },
         { status: 429, headers: { 'Retry-After': String(wait) } },
       );
-    const page = new URL(request.url).searchParams.get('page') ?? '';
-    if (!page || page.length > 200) return json({ ok: false, message: 'Send the page in ?page=.' }, 400);
+    if (page !== null && (!page || page.length > 200)) return json({ ok: false, message: 'Send the page in ?page=.' }, 400);
     try {
       // Checked and capped: whatever the site's store returns, the browser gets turns, a few hundred at most.
-      const turns = parseTurns(await store.turns(page, { request }))
+      const turns = parseTurns(page === null ? await store!.recent!({ request }) : await store!.turns!(page, { request }))
         .sort((a, b) => b.at.localeCompare(a.at))
         .slice(0, 300);
       return json({ ok: true, turns });
@@ -534,7 +535,7 @@ export function createHandlers(ctx: Context) {
     if (first === 'preview' && rest.join('/') === 'open') return openPreview(request);
     if (first === 'search' && rest.length === 0 && ctx.search && ctx.searchRoute) return searchRoute(request);
     if (first === 'activity' && rest.length === 0) return activityRoute(request);
-    if (first === 'ai' && rest.join('/') === 'chats' && ctx.ai?.store?.turns) return aiChats(request);
+    if (first === 'ai' && rest.join('/') === 'chats' && (ctx.ai?.store?.turns || ctx.ai?.store?.recent)) return aiChats(request);
     if (first === 'mcp' && mcp && rest.length === 0) return new Response('Use POST.', { status: 405, headers: { Allow: 'POST' } });
     const key = rest.join('/');
     if (first !== 'media' || !ctx.options.media || !MEDIA_KEY.test(key) || key.includes('..')) return new Response('Not found', { status: 404 });

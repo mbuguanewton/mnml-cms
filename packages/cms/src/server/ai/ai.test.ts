@@ -790,10 +790,39 @@ describe('ai/chats route', () => {
     expect(seen.request).toBeInstanceOf(Request);
   });
 
-  it('asks for a page, and not a silly one', async () => {
+  it('asks for a page when it is the per-page list, and not a silly one', async () => {
     const h = build(scripted(say()), { store: { record, turns: async () => [] } });
-    expect((await get(h, '')).status).toBe(400);
     expect((await get(h, `?page=${'x'.repeat(201)}`)).status).toBe(400);
+    expect((await get(h, '?page=')).status).toBe(400);
+  });
+
+  it("with `recent`, lists the editor's turns from any page and passes the request on", async () => {
+    let seen: Request | undefined;
+    const h = build(scripted(say()), {
+      store: {
+        record,
+        recent: async (o: { request: Request }) => {
+          seen = o.request;
+          return [turn('a', '2026-01-01T00:00:00Z', 'posts/a'), turn('b', '2026-01-02T00:00:00Z', 'authors/x'), { junk: true }];
+        },
+      },
+    });
+    const res = await get(h, '');
+    expect(res.status).toBe(200);
+    expect((await res.json()).turns.map((t: { chatId: string }) => t.chatId)).toEqual(['b', 'a']);
+    expect(seen).toBeInstanceOf(Request);
+  });
+
+  it('without `recent`, an unpaged request is a 404 (a `turns`-only store keeps the browser history)', async () => {
+    expect((await get(build(scripted(say()), { store: { record, turns: async () => [] } }), '')).status).toBe(404);
+  });
+
+  it('is for admins only with `recent` too, and never asks the store otherwise', async () => {
+    admin = false;
+    let asked = 0;
+    const h = build(scripted(say()), { store: { record, recent: async () => (asked++, []) } });
+    expect((await get(h, '')).status).toBe(401);
+    expect(asked).toBe(0);
   });
 
   it('caps what it returns', async () => {

@@ -1,13 +1,13 @@
 // The assistant's record in Postgres, as an example of the `store` option of `assistant()`: copy it and change what you
-// need. `record` adds one row per question (table: scripts/assistant.sql). With `{ turns: true }` the History menu reads
-// the chats back from the table (shared between editors and devices, and without "Delete"); without it the panel keeps
-// its chat list in the browser and this table is only the audit record.
+// need. `record` adds one row per question (table: scripts/assistant.sql). With `{ recent: true }` the panel reads the
+// chats back from the table (shared between devices, and without "Delete"); without it the panel keeps its chat list in
+// the browser and this table is only the audit record.
 //
-//   assistant({ model, store: postgresAssistantStore(process.env.DATABASE_URL, { turns: true }) })
+//   assistant({ model, store: postgresAssistantStore(process.env.DATABASE_URL, { recent: true }) })
 import { neon } from '@neondatabase/serverless';
 import type { AssistantStore, AssistantTurn } from '@n3wtou/mnml-cms/ai';
 
-export function postgresAssistantStore(url: string | undefined, { turns = false }: { turns?: boolean } = {}): AssistantStore {
+export function postgresAssistantStore(url: string | undefined, { recent = false }: { recent?: boolean } = {}): AssistantStore {
   // Created when first used, so a build without DATABASE_URL still works.
   const db = () => neon(url ?? '');
   return {
@@ -18,11 +18,13 @@ export function postgresAssistantStore(url: string | undefined, { turns = false 
         values (${t.chatId}, ${t.page}, ${t.at}, ${t.question}, ${t.answer}, ${t.status}, ${t.model ?? null},
           ${JSON.stringify(t.tools ?? [])}::jsonb, ${JSON.stringify(t.fills ?? [])}::jsonb, ${JSON.stringify(t.usage ?? null)}::jsonb, ${t.durationMs ?? null})`;
     },
-    ...(turns && {
-      async turns(page: string): Promise<AssistantTurn[]> {
+    ...(recent && {
+      // This example has one shared admin password, so every turn is the same editor's. With real accounts, add
+      // `where by = ${userId}` (read from `request`, and filled in `record`) so one editor never sees another's chats.
+      async recent(): Promise<AssistantTurn[]> {
         const rows = await db()`
           select chat_id, page, at, question, answer, status, model, tools, fills, usage, duration_ms
-          from mnml_assistant_turns where page = ${page} order by at desc limit 300`;
+          from mnml_assistant_turns order by at desc limit 300`;
         return rows.map((r) => ({
           chatId: r.chat_id,
           page: r.page,
