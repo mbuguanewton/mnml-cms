@@ -1,4 +1,4 @@
-import type { AssistantTurn } from './api.js';
+import type { AssistantSaved, AssistantTurn } from './api.js';
 
 // Helpers for the assistant's record of turns. No React, no server code: the panel (browser), the browser store and a
 // site's own store all use them.
@@ -9,6 +9,8 @@ export type SavedMessage = {
   error?: string;
   /** Fields the assistant filled during this answer. Undo needs the form as it was, so it is not kept. */
   fills?: { keys: string[]; dropped: Record<string, string> }[];
+  /** Drafts it saved during this answer, shown as cards again. */
+  saved?: AssistantSaved[];
 };
 
 /** A chat put back together from its turns. */
@@ -42,6 +44,7 @@ export function groupTurns(turns: AssistantTurn[]): SavedChat[] {
             text: t.answer,
             ...(t.status === 'error' && !t.answer && { error: 'That answer did not finish.' }),
             ...(t.fills?.length && { fills: t.fills.map((f) => ({ keys: f.fields, dropped: f.dropped })) }),
+            ...(t.saved?.length && { saved: t.saved }),
           },
         ]),
       };
@@ -92,6 +95,14 @@ export function parseTurns(value: unknown): AssistantTurn[] {
             : [];
         })
       : undefined;
+    const saved = Array.isArray(t.saved)
+      ? t.saved.flatMap((s): AssistantSaved[] => {
+          const o = obj(s);
+          return o && typeof o.key === 'string' && typeof o.slug === 'string'
+            ? [{ key: o.key, slug: o.slug, created: o.created === true, tools: Array.isArray(o.tools) ? o.tools.map(String) : [] }]
+            : [];
+        })
+      : undefined;
     const usage = obj(t.usage);
     return [
       {
@@ -102,6 +113,7 @@ export function parseTurns(value: unknown): AssistantTurn[] {
         answer,
         status: status === 'stopped' || status === 'error' ? status : 'done',
         ...(fills && { fills }),
+        ...(saved?.length && { saved }),
         ...(Array.isArray(t.tools) && {
           tools: t.tools.flatMap((x) => (obj(x) && typeof obj(x)!.name === 'string' ? [{ name: obj(x)!.name as string, input: obj(x)!.input }] : [])),
         }),

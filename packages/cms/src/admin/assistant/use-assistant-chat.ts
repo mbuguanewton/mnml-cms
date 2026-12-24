@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { AssistantEvent, AssistantTurn } from '../../api.js';
+import type { AssistantEvent, AssistantSaved, AssistantTurn } from '../../api.js';
 import { groupTurns, parseTurns } from '../../assistant-turns.js';
 import type { AssistantTarget } from './assistant-context.js';
 import { appendTurn, browserStore, migrateOldTurns, parseStored, rawTurns, removeChat, subscribeChats } from './chat-store.js';
@@ -19,7 +19,7 @@ export type FillNote = {
 };
 
 /** A draft the assistant saved (`write`): the panel links to it. `slug` is empty for a singleton. */
-export type SavedNote = { key: string; slug: string; created: boolean };
+export type SavedNote = AssistantSaved;
 
 export type ChatMessage = {
   id: number;
@@ -196,6 +196,7 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
       let answer = '';
       let status: AssistantTurn['status'] = 'done';
       const fills: { fields: string[]; dropped: Record<string, string> }[] = [];
+      const saved: AssistantSaved[] = [];
       const fail = (error: string) => {
         status = 'error';
         patch(replyId, (m) => ({ ...m, error, status: undefined }));
@@ -218,9 +219,11 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
             patch(replyId, (m) => ({ ...m, text: m.text + e.text, status: undefined }));
           } else if (e.type === 'status') patch(replyId, (m) => ({ ...m, status: e.text }));
           else if (e.type === 'error') fail(e.message);
-          else if (e.type === 'saved')
-            patch(replyId, (m) => ({ ...m, status: undefined, saved: [...(m.saved ?? []), { key: e.key, slug: e.slug, created: e.created }] }));
-          else if (e.type === 'fill') {
+          else if (e.type === 'saved') {
+            const { type: _, ...note } = e;
+            saved.push(note);
+            patch(replyId, (m) => ({ ...m, status: undefined, saved: [...(m.saved ?? []), note] }));
+          } else if (e.type === 'fill') {
             const form = target.current;
             // The panel outlives page changes: a fill is for the form it was asked about, not whichever is open now.
             if (!t || !form || pageOf(form) !== pageOf(t)) {
@@ -254,7 +257,7 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
           setBusy(false);
         }
         // A turn that got nowhere (a refused request, nothing answered) is not worth keeping.
-        if (answer || fills.length) {
+        if (answer || fills.length || saved.length) {
           if (history === 'browser') {
             appendTurn(browserStore(), {
               chatId: thisChat,
@@ -264,6 +267,7 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
               answer,
               status,
               ...(fills.length && { fills }),
+              ...(saved.length && { saved }),
             });
           } else {
             void loadServed({ chat: thisChat, question: text });
@@ -304,6 +308,7 @@ export function useAssistantChat(apiPath: string, target: { current: AssistantTa
           role: m.role,
           text: m.text,
           error: m.error,
+          saved: m.saved,
           fills: (m.fills ?? []).map((f) => ({ id: next.current++, keys: f.keys, dropped: f.dropped, undone: false })),
         })),
       );

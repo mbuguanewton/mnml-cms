@@ -116,6 +116,27 @@ export function createHandlers(ctx: Context) {
       return json({ ok: false, message: 'Could not load the activity.' }, 500);
     }
   }
+  // Where an entry stands (draft, published, published with unpublished changes): admins only. The assistant's cards use it.
+  async function entryStatusRoute(request: Request) {
+    if (!(await isAdmin(ctx))) return unauthorized();
+    const p = new URL(request.url).searchParams;
+    const key = p.get('key') ?? '';
+    const def = Object.hasOwn(ctx.config, key) ? ctx.config[key] : undefined;
+    if (!def) return json({ ok: false, message: 'Unknown content.' }, 400);
+    const slug = def.kind === 'singleton' ? SINGLETON_SLUG : (p.get('slug') ?? '');
+    if (def.kind === 'collection' && !slugSchema.safeParse(slug).success) return json({ ok: false, message: 'Send the entry in ?slug=.' }, 400);
+    try {
+      const row = await ctx.store.getRow(key, slug);
+      if (!row) return json({ ok: false, message: 'Not found.' }, 404);
+      const live = row.status === 'published';
+      const changes = live && (await ctx.store.getPending(key, slug)) !== undefined;
+      const target = live ? previewTarget(ctx, key, slug) : null;
+      return json({ ok: true, status: changes ? 'changes' : row.status, ...(target && { path: target.path }) });
+    } catch (e) {
+      console.error('cms entry status failed:', e);
+      return json({ ok: false, message: 'Could not load the status.' }, 500);
+    }
+  }
   const mcp = ctx.options.mcp ? createMcpHandler(ctx, content) : null;
   const tokens = ctx.options.mcp?.adminTokens ? agentTokens(ctx) : null;
 
@@ -535,6 +556,7 @@ export function createHandlers(ctx: Context) {
     if (first === 'preview' && rest.join('/') === 'open') return openPreview(request);
     if (first === 'search' && rest.length === 0 && ctx.search && ctx.searchRoute) return searchRoute(request);
     if (first === 'activity' && rest.length === 0) return activityRoute(request);
+    if (first === 'entry-status' && rest.length === 0) return entryStatusRoute(request);
     if (first === 'ai' && rest.join('/') === 'chats' && (ctx.ai?.store?.turns || ctx.ai?.store?.recent)) return aiChats(request);
     if (first === 'mcp' && mcp && rest.length === 0) return new Response('Use POST.', { status: 405, headers: { Allow: 'POST' } });
     const key = rest.join('/');
