@@ -1022,9 +1022,27 @@ describe('write: the assistant saves drafts', () => {
       createContext(cmsConfig, { storage: writable, auth: { isAdmin: async () => true }, ai: assistant({ model, write: true }) } as never),
     );
     const r = await ask(handlers, question('make a post', {}));
-    expect(r.events).toContainEqual({ type: 'saved', key: 'posts', slug: 'made', created: true });
+    expect(r.events).toContainEqual({ type: 'saved', key: 'posts', slug: 'made', created: true, tools: ['create_entry'] });
     expect(system(model.doStreamCalls[0])).toContain('create_entry');
     expect(store.find((x) => x.slug === 'made')?.status).toBe('draft');
+  });
+
+  it('have a status route: a draft has no public path, a published entry has', async () => {
+    const c = ctx();
+    const h = createHandlers(c);
+    const status = async (slug: string) => {
+      const res = await h.GET(new Request(`http://x/api/mnml/entry-status?key=posts&slug=${slug}`), { params: Promise.resolve({ route: ['entry-status'] }) });
+      return { code: res.status, body: await res.json() };
+    };
+    await run(readTools(c, createContentService(c), undefined, { write: { name: 'Assistant', open: {} } }), 'create_entry', {
+      collection: 'posts',
+      data: { title: 'Made' },
+    });
+    expect(await status('made')).toEqual({ code: 200, body: { ok: true, status: 'draft' } });
+    store[0].status = 'published';
+    const live = await status('made');
+    expect(live.body).toMatchObject({ ok: true, status: 'published', path: expect.stringMatching(/\/made$/) });
+    expect((await status('nope')).code).toBe(404);
   });
 
   it('are not offered to the model unless write is on', async () => {

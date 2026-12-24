@@ -1,6 +1,6 @@
 import 'server-only';
 import { isStepCount, streamText, type ModelMessage, type ToolSet } from 'ai';
-import type { AssistantEvent, AssistantFill, AssistantTurn } from '../../api.js';
+import type { AssistantEvent, AssistantFill, AssistantSaved, AssistantTurn } from '../../api.js';
 import { fillTools, readTools, RESERVED, statusOf, WRITE_TOOLS } from './tools.js';
 import { systemPrompt, withValues } from './prompt.js';
 import type { Fill } from './fill.js';
@@ -69,6 +69,7 @@ export function assistant(options: AssistantOptions): AssistantEngine {
         status: 'done' as AssistantTurn['status'],
         tools: [] as NonNullable<AssistantTurn['tools']>,
         fills: [] as AssistantFill[],
+        saved: [] as AssistantSaved[],
         usage: undefined as AssistantTurn['usage'],
       };
       const sendFill = (f: Fill) => {
@@ -107,7 +108,9 @@ export function assistant(options: AssistantOptions): AssistantEngine {
               const a = part.input as { collection: string; slug?: string };
               const out = part.output as { slug?: string };
               const at = ctx.config[a.collection]?.kind === 'singleton' ? '' : (out.slug ?? a.slug ?? '');
-              yield { type: 'saved', key: a.collection, slug: at, created: part.toolName === 'create_entry' };
+              const saved = { key: a.collection, slug: at, created: part.toolName === 'create_entry', tools: record.tools.map((t) => t.name) };
+              record.saved.push(saved);
+              yield { type: 'saved', ...saved };
             }
             // A fill tool has finished (it queued what passed): send it to the form.
             while (fills.length) yield sendFill(fills.shift()!);
@@ -136,6 +139,7 @@ export function assistant(options: AssistantOptions): AssistantEngine {
           answer: record.answer,
           status: record.status,
           ...(record.fills.length && { fills: record.fills }),
+          ...(record.saved.length && { saved: record.saved }),
           tools: record.tools,
           model: modelName(options.model),
           ...(record.usage && { usage: record.usage }),

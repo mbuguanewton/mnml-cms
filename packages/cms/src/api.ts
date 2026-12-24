@@ -48,9 +48,15 @@ export type AssistantEvent =
   | { type: 'text'; text: string }
   | { type: 'status'; text: string }
   | { type: 'fill'; values: Record<string, unknown>; dropped: Record<string, string> }
-  /** The assistant saved a draft (`write` is on): the panel links to it. `slug` is empty for a singleton. */
-  | { type: 'saved'; key: string; slug: string; created: boolean }
+  /** The assistant saved a draft (`write` is on): the panel links to it. `slug` is empty for a singleton. `tools` are the tools it had called by then in this answer. */
+  | ({ type: 'saved' } & AssistantSaved)
   | { type: 'error'; message: string };
+
+/** A draft the assistant saved (`write`). `slug` is empty for a singleton; `tools` are the tools it had called by then in the answer. */
+export type AssistantSaved = { key: string; slug: string; created: boolean; tools: string[] };
+
+/** `GET <apiPath>/entry-status`: where an entry stands now, and its public path once it has been published. */
+export type EntryStatusResponse = { ok: true; status: EntryStatus | 'changes'; path?: string } | { ok: false; message: string };
 
 /** What the assistant did to the form in one answer. `before` and `after` are only in what the server records. */
 export type AssistantFill = {
@@ -75,6 +81,8 @@ export type AssistantTurn = {
   /** 'stopped': the editor stopped it, or it ran out of steps. */
   status: 'done' | 'stopped' | 'error';
   fills?: AssistantFill[];
+  /** The drafts it saved, so the chat can show them again. */
+  saved?: AssistantSaved[];
   /** Every tool it called, with its input (cut when long). */
   tools?: { name: string; input?: unknown }[];
   model?: string;
