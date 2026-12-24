@@ -647,7 +647,7 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
         </AdminHeader>
         {/* A table wants the whole width (the form width cap is for readable lines). */}
         <main className={`${bodyClass.replace('max-w-3xl', 'max-w-none')} flex flex-col gap-4`}>
-          <ListSelection key={hrefFor({ page: view.page })} collection={key} rows={rows} actions={customActions}>
+          <ListSelection resetKey={hrefFor({ page: view.page })} collection={key} rows={rows} actions={customActions}>
             {all.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <ListSearch q={q} label={def.label} keep={keep} />
