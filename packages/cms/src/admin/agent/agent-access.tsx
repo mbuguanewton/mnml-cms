@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckIcon, CircleCheckIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { Button } from '../ui/button.js';
@@ -53,7 +53,6 @@ export function AgentAccess({
 }) {
   const { post, confirm, alert, toast } = useAdmin();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<Scope[]>(['read', 'draft']);
   const [all, setAll] = useState(true);
@@ -97,19 +96,21 @@ export function AgentAccess({
       });
       return;
     }
+    // The dialog stays open, with a spinner, while the token is revoked.
     const ok = await confirm({
       title: `Revoke “${t.name}”?`,
       description: 'Agents using this token lose access on their next request. This cannot be undone.',
       confirmLabel: 'Revoke',
+      pendingLabel: 'Revoking…',
       danger: true,
+      onConfirm: async () => {
+        const r = await post<{ ok: boolean; message?: string }>('tokens/revoke', { id: t.id });
+        if (!r.ok) return r.message ?? 'Something went wrong.';
+      },
     });
     if (!ok) return;
-    startTransition(async () => {
-      const r = await post<{ ok: boolean; message?: string }>('tokens/revoke', { id: t.id });
-      if (!r.ok) await alert({ title: 'Revoke failed', description: r.message ?? 'Something went wrong.' });
-      else toast({ title: `Token “${t.name}” revoked`, tone: 'success' });
-      router.refresh();
-    });
+    toast({ title: `Token “${t.name}” revoked`, tone: 'success' });
+    router.refresh();
   };
 
   const command = created ? `claude mcp add --transport http mnml ${mcpUrl} --header "Authorization: Bearer ${created.token}"` : '';
@@ -231,7 +232,7 @@ export function AgentAccess({
                     </p>
                   )}
                 </div>
-                <Button size="sm" variant="danger" disabled={pending} onClick={() => revoke(t)} className="self-start">
+                <Button size="sm" variant="danger" onClick={() => revoke(t)} className="self-start">
                   Revoke
                 </Button>
               </li>

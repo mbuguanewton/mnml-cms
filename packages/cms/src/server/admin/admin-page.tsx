@@ -55,8 +55,7 @@ import {
 } from '../content/list-filters.js';
 import { listView, parsePage } from '../content/list-view.js';
 import { agentTokens } from '../mcp/tokens.js';
-import { DeleteButton } from '../../admin/entry/delete-button.js';
-import { MediaDeleteButton } from '../../admin/shell/media-delete-button.js';
+import { DeleteAction } from '../../admin/shell/delete-action.js';
 import { mediaName } from '../../admin/shell/media-name.js';
 import { MediaSelectBox, MediaSelection, type MediaItem } from '../../admin/shell/media-selection.js';
 import { EntryForm } from '../../admin/entry/entry-form.js';
@@ -346,7 +345,14 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
                 <ExternalLinkIcon /> View on site
               </Link>
             )}
-            <DeleteButton schemaKey={key} slug={sub} title={title} />
+            <DeleteAction
+              variant="menu"
+              title={`Delete “${title}”?`}
+              description="This removes the entry and any unpublished changes. It cannot be undone."
+              route="delete"
+              body={{ key, slug: sub }}
+              success="Entry deleted"
+            />
           </>
         }
       />
@@ -434,7 +440,17 @@ export function createAdminPage<C extends CmsConfig>(ctx: Context<C>) {
           </div>
           {media?.delete && (
             <div className="flex" style={{ padding: '2px 8px 8px' }}>
-              <MediaDeleteButton mediaKey={f.key} name={name} usedIn={(usage.get(f.key) ?? []).length} />
+              <DeleteAction
+                title={`Delete “${name}”?`}
+                description={
+                  (usage.get(f.key) ?? []).length > 0
+                    ? `It is used in ${(usage.get(f.key) ?? []).length} ${(usage.get(f.key) ?? []).length === 1 ? 'entry' : 'entries'}, where the image will be broken. This cannot be undone.`
+                    : 'This permanently deletes the file. It cannot be undone.'
+                }
+                route="media/delete"
+                body={{ key: f.key }}
+                success="File deleted"
+              />
             </div>
           )}
         </li>
