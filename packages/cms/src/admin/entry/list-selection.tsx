@@ -21,18 +21,21 @@ type BulkResponse = {
 
 /**
  * Row selection for the collection list: `ListHeaderCheck` and `ListRowCheck` in the table, and a bar at the bottom
- * with the actions that apply (Publish, Unpublish, Delete, then the site's own). Give it a `key` that changes with the
- * list (search, filters, sort, page) so a new list starts with nothing selected.
+ * with the actions that apply (Publish, Unpublish, Delete, then the site's own). Give it a `resetKey` that changes with
+ * the list (search, filters, sort, page) so a new list starts with nothing selected. Not a React `key`: a remount would
+ * also remount the search box among the children and drop its focus.
  */
 export function ListSelection({
   collection,
   rows,
   actions = [],
+  resetKey,
   children,
 }: {
   collection: string;
   rows: ListRow[];
   actions?: RowAction[];
+  resetKey: string;
   children: React.ReactNode;
 }) {
   const { post, confirm, alert, toast } = useAdmin();
@@ -40,6 +43,12 @@ export function ListSelection({
   // Not a transition: the confirmation dialog opens from inside the action, and a transition would hold its state back until the action ended.
   const [pending, setPending] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // A new list: clear the selection. Adjusted during render, not in an effect, so no stale selection is ever shown.
+  const [shownKey, setShownKey] = useState(resetKey);
+  if (resetKey !== shownKey) {
+    setShownKey(resetKey);
+    setSelected(new Set());
+  }
 
   const toggle = (slug: string) =>
     setSelected((cur) => {

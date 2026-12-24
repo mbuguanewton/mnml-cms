@@ -57,6 +57,21 @@ await confirm({ title: 'Delete?', description: '…', confirmLabel: 'Delete', da
 toast({ title: 'Saved', tone: 'success' }); // tone: 'info' | 'success' | 'danger'; duration in ms, 0 = stays
 ```
 
+To run the work inside the dialog, pass `onConfirm`. The dialog stays open with a spinner (`pendingLabel` is the button text) and closes when it finishes. Return a message to keep it open and show an error:
+
+```ts
+await confirm({
+  title: 'Delete?',
+  confirmLabel: 'Delete',
+  pendingLabel: 'Deleting…',
+  danger: true,
+  onConfirm: async () => {
+    const r = await fetch('/api/remove', { method: 'POST' });
+    if (!r.ok) return 'Could not delete.';
+  },
+});
+```
+
 ## Admin UI components
 
 Build `pages` with the admin's own controls from `@n3wtou/mnml-cms/admin`. To use your own instead, see [Custom admin UI](/custom-admin-ui). Client components. No extra dependencies. Styled with `--mnml-*`.

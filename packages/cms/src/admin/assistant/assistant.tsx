@@ -8,6 +8,7 @@ import { Menu } from '../ui/menu.js';
 import { useAdmin } from '../shell/context.js';
 import { useAssistant } from './assistant-context.js';
 import { Markdown } from './markdown.js';
+import { SavedCard } from './saved-card.js';
 import { isWanted, useAssistantOpen, writeOpen } from './open-state.js';
 import { useAssistantChat, type ChatMessage, type HistorySource } from './use-assistant-chat.js';
 
@@ -238,7 +239,6 @@ function Panel({ a, name, history, open, setOpen }: PanelProps) {
 }
 
 function Message({ m, busy, onUndo }: { m: ChatMessage; busy: boolean; onUndo: (fillId: number) => void }) {
-  const { adminPath } = useAdmin();
   if (m.role === 'user') {
     return <p className="ml-8 self-end rounded-[8px] bg-mnml-surface px-3 py-2 whitespace-pre-wrap">{m.text}</p>;
   }
@@ -248,13 +248,7 @@ function Message({ m, busy, onUndo }: { m: ChatMessage; busy: boolean; onUndo: (
       {m.status && <p className="text-xs text-mnml-text-mute">{m.status}</p>}
       {!m.text && !m.status && !m.error && busy && m.fills.length === 0 && !m.saved?.length && <p className="text-xs text-mnml-text-mute">Thinking…</p>}
       {m.saved?.map((n, i) => (
-        <p key={i} className="rounded-[6px] border border-mnml-line px-3 py-2 text-xs">
-          {n.created ? 'Draft created' : 'Draft saved'}:{' '}
-          <a className="font-medium underline" href={`${adminPath}/${n.key}${n.slug ? `/${n.slug}` : ''}`}>
-            {n.key}
-            {n.slug ? `/${n.slug}` : ''}
-          </a>
-        </p>
+        <SavedCard key={i} n={n} />
       ))}
       {m.fills.map((f) => (
         <div key={f.id} className="flex flex-col gap-1 rounded-[6px] border border-mnml-line px-3 py-2 text-xs">

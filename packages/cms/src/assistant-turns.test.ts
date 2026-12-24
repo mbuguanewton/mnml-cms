@@ -28,6 +28,12 @@ describe('groupTurns', () => {
     expect(JSON.stringify(chat)).not.toContain('old');
   });
 
+  it('keeps the drafts it saved, through storage and back', () => {
+    const saved = [{ key: 'posts', slug: 'made', created: true, tools: ['search_content', 'create_entry'] }];
+    const [stored] = parseTurns(JSON.parse(JSON.stringify([turn('x', 1, 'q', 'a', { saved })])));
+    expect(groupTurns([stored])[0].messages[1].saved).toEqual(saved);
+  });
+
   it('says so when an answer did not finish', () => {
     const [chat] = groupTurns([turn('x', 1, 'q', '', { status: 'error' })]);
     expect(chat.messages[1].error).toBeTruthy();
